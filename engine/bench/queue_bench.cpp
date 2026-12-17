@@ -38,7 +38,8 @@ void BM_SpscRingBuffer_SPSC(benchmark::State& state) {
     std::thread producer([&] {
       int i = 0;
       while (i < n_items) {
-        if (rb.TryPush(i)) ++i;
+        if (rb.TryPush(i))
+          ++i;
       }
     });
     int received = 0;

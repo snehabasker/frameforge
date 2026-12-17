@@ -16,8 +16,8 @@ constexpr float kTol = 1e-4f;
 }  // namespace
 
 TEST(ExrIo, ReadFrameShapeMatchesPython) {
-  auto frame = frameforge::ReadExrFrame(
-      FixturePath("sequences/synthetic_pan_00/lr/frame_0001.exr"));
+  auto frame =
+      frameforge::ReadExrFrame(FixturePath("sequences/synthetic_pan_00/lr/frame_0001.exr"));
   EXPECT_EQ(frame.width, 64);
   EXPECT_EQ(frame.height, 36);
 }
@@ -26,8 +26,8 @@ TEST(ExrIo, ReadFrameShapeMatchesPython) {
 // -> [0.39092368 0.8108883  0.9675001 ]
 TEST(ExrIo, LoadFramePassesCombinedMatchesPython) {
   frameforge::ChannelMap map;
-  auto passes = frameforge::LoadFramePasses(
-      FixturePath("sequences/synthetic_pan_00/lr/frame_0001.exr"), map);
+  auto passes =
+      frameforge::LoadFramePasses(FixturePath("sequences/synthetic_pan_00/lr/frame_0001.exr"), map);
 
   EXPECT_NEAR(passes.combined.at(0, 0, 0, 0), 0.39092368f, kTol);
   EXPECT_NEAR(passes.combined.at(0, 1, 0, 0), 0.8108883f, kTol);
@@ -42,8 +42,8 @@ TEST(ExrIo, LoadFramePassesCombinedMatchesPython) {
 // python: depth[5,5] -> 2.5692356
 TEST(ExrIo, LoadFramePassesDepthMatchesPython) {
   frameforge::ChannelMap map;
-  auto passes = frameforge::LoadFramePasses(
-      FixturePath("sequences/synthetic_pan_00/lr/frame_0001.exr"), map);
+  auto passes =
+      frameforge::LoadFramePasses(FixturePath("sequences/synthetic_pan_00/lr/frame_0001.exr"), map);
   EXPECT_NEAR(passes.depth.at(0, 0, 5, 5), 2.5692356f, kTol);
 }
 
@@ -51,8 +51,8 @@ TEST(ExrIo, LoadFramePassesDepthMatchesPython) {
 // (this fixture has a constant synthetic pan, so the vector is uniform)
 TEST(ExrIo, LoadFramePassesVectorMatchesPython) {
   frameforge::ChannelMap map;
-  auto passes = frameforge::LoadFramePasses(
-      FixturePath("sequences/synthetic_pan_00/lr/frame_0001.exr"), map);
+  auto passes =
+      frameforge::LoadFramePasses(FixturePath("sequences/synthetic_pan_00/lr/frame_0001.exr"), map);
   EXPECT_NEAR(passes.vector_to_previous.at(0, 0, 0, 0), -2.0f, kTol);
   EXPECT_NEAR(passes.vector_to_previous.at(0, 1, 0, 0), 1.0f, kTol);
   EXPECT_NEAR(passes.vector_to_previous.at(0, 0, 10, 10), -2.0f, kTol);
@@ -63,8 +63,7 @@ TEST(ExrIo, MissingChannelThrows) {
   frameforge::ChannelMap map;
   map.combined_pass = "NoSuchPass";
   EXPECT_THROW(
-      frameforge::LoadFramePasses(
-          FixturePath("sequences/synthetic_pan_00/lr/frame_0001.exr"), map),
+      frameforge::LoadFramePasses(FixturePath("sequences/synthetic_pan_00/lr/frame_0001.exr"), map),
       std::exception);
 }
 

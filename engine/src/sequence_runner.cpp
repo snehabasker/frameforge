@@ -1,7 +1,11 @@
 #include "frameforge/sequence_runner.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <filesystem>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 #include "frameforge/preprocess.hpp"
 
@@ -24,8 +28,9 @@ std::vector<fs::path> ListFrames(const fs::path& dir) {
 
 }  // namespace
 
-std::vector<Tensor> RunSequence(const std::string& seq_dir, OrtModelRunner& runner,
-                                 const ChannelMap& channel_map) {
+std::vector<Tensor> RunSequence(const std::string& seq_dir,
+                                OrtModelRunner& runner,
+                                const ChannelMap& channel_map) {
   auto frame_paths = ListFrames(seq_dir);
   if (frame_paths.empty()) {
     throw std::runtime_error("no frame_*.exr files found in " + seq_dir);

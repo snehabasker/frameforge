@@ -17,16 +17,26 @@ constexpr float kTiny = 1e-8f;
 
 // Exact reciprocal with a zero-safe fallback, replacing the GPU path's
 // approximate reciprocal intrinsics (see hpp's "known deviations").
-float safe_rcp(float x) { return std::abs(x) > kTiny ? 1.0f / x : 0.0f; }
+float safe_rcp(float x) {
+  return std::abs(x) > kTiny ? 1.0f / x : 0.0f;
+}
 
-float saturate(float x) { return std::clamp(x, 0.0f, 1.0f); }
+float saturate(float x) {
+  return std::clamp(x, 0.0f, 1.0f);
+}
 
-int clampi(int v, int lo, int hi) { return std::max(lo, std::min(hi, v)); }
+int clampi(int v, int lo, int hi) {
+  return std::max(lo, std::min(hi, v));
+}
 
 struct Vec3 {
   float r = 0, g = 0, b = 0;
-  Vec3 operator+(const Vec3& o) const { return {r + o.r, g + o.g, b + o.b}; }
-  Vec3 operator*(float s) const { return {r * s, g * s, b * s}; }
+  Vec3 operator+(const Vec3& o) const {
+    return {r + o.r, g + o.g, b + o.b};
+  }
+  Vec3 operator*(float s) const {
+    return {r * s, g * s, b * s};
+  }
 };
 
 Vec3 min3(const Vec3& a, const Vec3& b) {
@@ -45,17 +55,35 @@ Vec3 tap(const Image& src, int x, int y) {
 }
 
 // Simple multi-channel approximate luma times 2 (matches ffx_fsr1.h exactly).
-float luma2(const Vec3& c) { return c.b * 0.5f + (c.r * 0.5f + c.g); }
+float luma2(const Vec3& c) {
+  return c.b * 0.5f + (c.r * 0.5f + c.g);
+}
 
 // FsrEasuSetF: accumulate gradient direction and length from one of the
 // 2x2 cell's four corners.
-void easu_set(float& dir_x, float& dir_y, float& len, float ppx, float ppy, bool bi_s, bool bi_t,
-              bool bi_u, bool bi_v, float lA, float lB, float lC, float lD, float lE) {
+void easu_set(float& dir_x,
+              float& dir_y,
+              float& len,
+              float ppx,
+              float ppy,
+              bool bi_s,
+              bool bi_t,
+              bool bi_u,
+              bool bi_v,
+              float lA,
+              float lB,
+              float lC,
+              float lD,
+              float lE) {
   float w = 0.0f;
-  if (bi_s) w = (1.0f - ppx) * (1.0f - ppy);
-  if (bi_t) w = ppx * (1.0f - ppy);
-  if (bi_u) w = (1.0f - ppx) * ppy;
-  if (bi_v) w = ppx * ppy;
+  if (bi_s)
+    w = (1.0f - ppx) * (1.0f - ppy);
+  if (bi_t)
+    w = ppx * (1.0f - ppy);
+  if (bi_u)
+    w = (1.0f - ppx) * ppy;
+  if (bi_v)
+    w = ppx * ppy;
 
   float dc = lD - lC;
   float cb = lC - lB;
@@ -77,8 +105,17 @@ void easu_set(float& dir_x, float& dir_y, float& len, float ppx, float ppy, bool
 }
 
 // FsrEasuTapF: accumulate one of the 12 kernel taps into the weighted sum.
-void easu_tap(Vec3& acc_color, float& acc_weight, float off_x, float off_y, float dir_x,
-              float dir_y, float len_x, float len_y, float lob, float clp, const Vec3& c) {
+void easu_tap(Vec3& acc_color,
+              float& acc_weight,
+              float off_x,
+              float off_y,
+              float dir_x,
+              float dir_y,
+              float len_x,
+              float len_y,
+              float lob,
+              float clp,
+              const Vec3& c) {
   float vx = off_x * dir_x + off_y * dir_y;
   float vy = off_x * (-dir_y) + off_y * dir_x;
   vx *= len_x;
@@ -147,15 +184,16 @@ Image easu_upscale(const Image& src, int out_width, int out_height) {
       float dir2 = dir_x * dir_x + dir_y * dir_y;
       bool zero_dir = dir2 < (1.0f / 32768.0f);
       float dir_rcp_sqrt = zero_dir ? 1.0f : 1.0f / std::sqrt(dir2);
-      if (zero_dir) dir_x = 1.0f;
+      if (zero_dir)
+        dir_x = 1.0f;
       dir_x *= dir_rcp_sqrt;
       dir_y *= dir_rcp_sqrt;
 
       len = len * 0.5f;
       len *= len;
 
-      float stretch = (dir_x * dir_x + dir_y * dir_y) *
-                       safe_rcp(std::max(std::abs(dir_x), std::abs(dir_y)));
+      float stretch =
+          (dir_x * dir_x + dir_y * dir_y) * safe_rcp(std::max(std::abs(dir_x), std::abs(dir_y)));
       float len_x = 1.0f + (stretch - 1.0f) * len;
       float len_y = 1.0f + (-0.5f) * len;
       float lob = 0.5f + ((1.0f / 4.0f - 0.04f) - 0.5f) * len;
@@ -166,18 +204,30 @@ Image easu_upscale(const Image& src, int out_width, int out_height) {
 
       Vec3 acc_color{0, 0, 0};
       float acc_weight = 0.0f;
-      easu_tap(acc_color, acc_weight, 0.0f - ppx, -1.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, b);
-      easu_tap(acc_color, acc_weight, 1.0f - ppx, -1.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, c);
-      easu_tap(acc_color, acc_weight, -1.0f - ppx, 1.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, i);
-      easu_tap(acc_color, acc_weight, 0.0f - ppx, 1.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, j);
-      easu_tap(acc_color, acc_weight, 0.0f - ppx, 0.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, f);
-      easu_tap(acc_color, acc_weight, -1.0f - ppx, 0.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, e);
-      easu_tap(acc_color, acc_weight, 1.0f - ppx, 1.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, k);
-      easu_tap(acc_color, acc_weight, 2.0f - ppx, 1.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, l);
-      easu_tap(acc_color, acc_weight, 2.0f - ppx, 0.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, h);
-      easu_tap(acc_color, acc_weight, 1.0f - ppx, 0.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, g);
-      easu_tap(acc_color, acc_weight, 1.0f - ppx, 2.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, o);
-      easu_tap(acc_color, acc_weight, 0.0f - ppx, 2.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, n);
+      easu_tap(
+          acc_color, acc_weight, 0.0f - ppx, -1.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, b);
+      easu_tap(
+          acc_color, acc_weight, 1.0f - ppx, -1.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, c);
+      easu_tap(
+          acc_color, acc_weight, -1.0f - ppx, 1.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, i);
+      easu_tap(
+          acc_color, acc_weight, 0.0f - ppx, 1.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, j);
+      easu_tap(
+          acc_color, acc_weight, 0.0f - ppx, 0.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, f);
+      easu_tap(
+          acc_color, acc_weight, -1.0f - ppx, 0.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, e);
+      easu_tap(
+          acc_color, acc_weight, 1.0f - ppx, 1.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, k);
+      easu_tap(
+          acc_color, acc_weight, 2.0f - ppx, 1.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, l);
+      easu_tap(
+          acc_color, acc_weight, 2.0f - ppx, 0.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, h);
+      easu_tap(
+          acc_color, acc_weight, 1.0f - ppx, 0.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, g);
+      easu_tap(
+          acc_color, acc_weight, 1.0f - ppx, 2.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, o);
+      easu_tap(
+          acc_color, acc_weight, 0.0f - ppx, 2.0f - ppy, dir_x, dir_y, len_x, len_y, lob, clp, n);
 
       Vec3 resolved = acc_color * safe_rcp(acc_weight);
       Vec3 pix = max3(min4, min3(max4, resolved));
@@ -207,9 +257,11 @@ Image rcas_sharpen(const Image& src, float sharpness) {
       Vec3 f = tap(src, x + 1, y);
       Vec3 h = tap(src, x, y + 1);
 
-      Vec3 min4{std::min({b.r, d.r, f.r, h.r}), std::min({b.g, d.g, f.g, h.g}),
+      Vec3 min4{std::min({b.r, d.r, f.r, h.r}),
+                std::min({b.g, d.g, f.g, h.g}),
                 std::min({b.b, d.b, f.b, h.b})};
-      Vec3 max4{std::max({b.r, d.r, f.r, h.r}), std::max({b.g, d.g, f.g, h.g}),
+      Vec3 max4{std::max({b.r, d.r, f.r, h.r}),
+                std::max({b.g, d.g, f.g, h.g}),
                 std::max({b.b, d.b, f.b, h.b})};
 
       auto lobe_channel = [&](float mn4, float mx4, float e_c) {

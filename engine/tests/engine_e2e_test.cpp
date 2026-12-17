@@ -21,6 +21,7 @@
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <cstddef>
 
 #include "frameforge/ort_session.hpp"
 #include "frameforge/sequence_runner.hpp"
@@ -32,20 +33,23 @@ namespace {
 std::string FindPython() {
 #ifdef FRAMEFORGE_PROJECT_ROOT
   fs::path venv_py = fs::path(FRAMEFORGE_PROJECT_ROOT) / ".venv" / "Scripts" / "python.exe";
-  if (fs::exists(venv_py)) return venv_py.string();
+  if (fs::exists(venv_py))
+    return venv_py.string();
   venv_py = fs::path(FRAMEFORGE_PROJECT_ROOT) / ".venv" / "bin" / "python";
-  if (fs::exists(venv_py)) return venv_py.string();
+  if (fs::exists(venv_py))
+    return venv_py.string();
 #endif
   return "";
 }
 
-bool RunPythonReferenceExport(const std::string& python, const std::string& seq_parent_dir,
-                               const std::string& out_dir) {
+bool RunPythonReferenceExport(const std::string& python,
+                              const std::string& seq_parent_dir,
+                              const std::string& out_dir) {
 #ifdef FRAMEFORGE_PROJECT_ROOT
   std::string root = FRAMEFORGE_PROJECT_ROOT;
   std::string inner = "\"" + python + "\" \"" + root +
-                       "/scripts/export_reference_sequence.py\" --seq-dir \"" + seq_parent_dir +
-                       "\" --out \"" + out_dir + "\" --config \"" + root + "/configs/data.yaml\"";
+                      "/scripts/export_reference_sequence.py\" --seq-dir \"" + seq_parent_dir +
+                      "\" --out \"" + out_dir + "\" --config \"" + root + "/configs/data.yaml\"";
   // Windows cmd.exe quirk: when a command passed to `system()` starts with
   // a quoted, space-containing path, cmd.exe only parses it correctly if
   // the WHOLE command line is wrapped in one extra pair of quotes (it
@@ -60,7 +64,9 @@ bool RunPythonReferenceExport(const std::string& python, const std::string& seq_
   int rc = std::system(cmd.c_str());
   return rc == 0;
 #else
-  (void)python; (void)seq_parent_dir; (void)out_dir;
+  (void)python;
+  (void)seq_parent_dir;
+  (void)out_dir;
   return false;
 #endif
 }
@@ -82,8 +88,8 @@ TEST(EngineE2E, MatchesPythonReferenceOnFixedSequence) {
   bool ok = RunPythonReferenceExport(python, seq_parent, out_dir.string());
   if (!ok) {
     GTEST_SKIP() << "export_reference_sequence.py failed to run (see stderr above); "
-                     "skipping rather than failing on an environment issue unrelated to "
-                     "the engine code itself";
+                    "skipping rather than failing on an environment issue unrelated to "
+                    "the engine code itself";
   }
 
   std::ifstream meta(out_dir / "meta.txt");
@@ -100,8 +106,8 @@ TEST(EngineE2E, MatchesPythonReferenceOnFixedSequence) {
   ASSERT_TRUE(ref_file.good());
 
   frameforge::ModelIoSpec spec;
-  frameforge::OrtModelRunner runner((out_dir / "model.onnx").string(), spec,
-                                     frameforge::ExecutionProvider::kCPU, 1);
+  frameforge::OrtModelRunner runner(
+      (out_dir / "model.onnx").string(), spec, frameforge::ExecutionProvider::kCPU, 1);
   auto outputs = frameforge::RunSequence(seq_parent + "/synthetic_pan_00/lr", runner);
 
   ASSERT_EQ(static_cast<int>(outputs.size()), t);

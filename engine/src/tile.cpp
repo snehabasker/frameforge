@@ -22,9 +22,11 @@ std::vector<int> TileStarts(int extent, int tile_size, int overlap) {
   int pos = 0;
   while (pos < extent) {
     int start = pos;
-    if (start + tile_size > extent) start = std::max(0, extent - tile_size);
+    if (start + tile_size > extent)
+      start = std::max(0, extent - tile_size);
     starts.push_back(start);
-    if (start + tile_size >= extent) break;
+    if (start + tile_size >= extent)
+      break;
     pos += stride;
   }
   // De-duplicate (can happen when the last clamp repeats a start).
@@ -60,8 +62,8 @@ Tensor Crop(const Tensor& src, int y0, int x0, int h, int w) {
 // small positive floor over `overlap_hr` pixels approaching an edge that
 // is NOT the true frame boundary (frame-boundary edges have no
 // neighboring tile to blend with, so they stay at full weight).
-float EdgeWeight(int pos, int tile_extent, int overlap_hr, bool touches_frame_start,
-                  bool touches_frame_end) {
+float EdgeWeight(
+    int pos, int tile_extent, int overlap_hr, bool touches_frame_start, bool touches_frame_end) {
   float w = 1.0f;
   if (!touches_frame_start && overlap_hr > 0) {
     w = std::min(w, std::min(1.0f, static_cast<float>(pos + 1) / overlap_hr));
@@ -75,8 +77,13 @@ float EdgeWeight(int pos, int tile_extent, int overlap_hr, bool touches_frame_st
 
 }  // namespace
 
-Tensor RunTiled(OrtModelRunner& runner, const Tensor& lr_rgb, const Tensor* lr_depth,
-                 const Tensor* lr_mv, const Tensor* prev_hr_output, int tile_size, int overlap) {
+Tensor RunTiled(OrtModelRunner& runner,
+                const Tensor& lr_rgb,
+                const Tensor* lr_depth,
+                const Tensor* lr_mv,
+                const Tensor* prev_hr_output,
+                int tile_size,
+                int overlap) {
   const int scale = runner.spec().scale;
   const int h = lr_rgb.h(), w = lr_rgb.w();
 

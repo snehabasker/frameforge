@@ -10,6 +10,7 @@
 #include <cmath>
 
 #include <gtest/gtest.h>
+#include <cstddef>
 
 #include "fsr1/fsr1.hpp"
 
@@ -67,7 +68,10 @@ TEST(Fsr1Golden, EasuMatchesCapturedReferenceValues) {
   fsr1::Image src = MakeFixedTestImage();
   fsr1::Image out = fsr1::easu_upscale(src, 16, 16);
 
-  struct Spot { int x, y, c; float expected; };
+  struct Spot {
+    int x, y, c;
+    float expected;
+  };
   const Spot spots[] = {
       {0, 0, 0, 0.500000f},
       {8, 8, 0, 0.374184f},

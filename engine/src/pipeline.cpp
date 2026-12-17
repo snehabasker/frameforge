@@ -2,13 +2,17 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstddef>
 #include <filesystem>
 #include <optional>
+#include <stdexcept>
+#include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
-#include "frameforge/preprocess.hpp"
 #include "frameforge/png_io.hpp"
+#include "frameforge/preprocess.hpp"
 #include "frameforge/queue.hpp"
 
 namespace fs = std::filesystem;
@@ -20,7 +24,8 @@ namespace {
 std::vector<fs::path> ListFrames(const fs::path& dir) {
   std::vector<fs::path> frames;
   for (const auto& entry : fs::directory_iterator(dir)) {
-    if (entry.path().extension() == ".exr") frames.push_back(entry.path());
+    if (entry.path().extension() == ".exr")
+      frames.push_back(entry.path());
   }
   std::sort(frames.begin(), frames.end());
   return frames;
@@ -34,7 +39,7 @@ std::vector<fs::path> ListFrames(const fs::path& dir) {
 // microbenchmark, where avoiding syscalls is the whole point.
 template <typename T>
 class BlockingSpsc {
- public:
+public:
   explicit BlockingSpsc(size_t capacity) : ring_(capacity) {}
 
   void Push(T item) {
@@ -42,23 +47,27 @@ class BlockingSpsc {
       std::this_thread::yield();
     }
   }
-  void Close() { closed_.store(true, std::memory_order_release); }
+  void Close() {
+    closed_.store(true, std::memory_order_release);
+  }
 
   // Returns std::nullopt only once Close() has been called AND the ring is
   // drained.
   std::optional<T> Pop() {
     while (true) {
-      if (auto v = ring_.TryPop()) return v;
+      if (auto v = ring_.TryPop())
+        return v;
       if (closed_.load(std::memory_order_acquire)) {
         auto v = ring_.TryPop();
-        if (v) return v;
+        if (v)
+          return v;
         return std::nullopt;
       }
       std::this_thread::yield();
     }
   }
 
- private:
+private:
   SpscRingBuffer<T> ring_;
   std::atomic<bool> closed_{false};
 };
@@ -66,8 +75,8 @@ class BlockingSpsc {
 struct ReadyFrame {
   size_t index;
   Tensor lr_rgb;
-  Tensor lr_depth;   // already normalized
-  Tensor lr_mv;      // zeroed for frame 0
+  Tensor lr_depth;  // already normalized
+  Tensor lr_mv;     // zeroed for frame 0
   bool use_depth;
   bool use_temporal;
 };
@@ -79,8 +88,10 @@ struct InferredFrame {
 
 }  // namespace
 
-void RunSequencePipelined(const std::string& seq_dir, const std::string& out_dir,
-                           OrtModelRunner& runner, const ChannelMap& channel_map) {
+void RunSequencePipelined(const std::string& seq_dir,
+                          const std::string& out_dir,
+                          OrtModelRunner& runner,
+                          const ChannelMap& channel_map) {
   fs::create_directories(out_dir);
   auto frame_paths = ListFrames(seq_dir);
   if (frame_paths.empty()) {
@@ -115,7 +126,8 @@ void RunSequencePipelined(const std::string& seq_dir, const std::string& out_dir
         rf.lr_rgb = ApplyTonemap(raw[i].combined);
         rf.lr_depth = depths[i];
         rf.lr_mv = raw[i].vector_to_previous;
-        if (i == 0) std::fill(rf.lr_mv.data(), rf.lr_mv.data() + rf.lr_mv.size(), 0.0f);
+        if (i == 0)
+          std::fill(rf.lr_mv.data(), rf.lr_mv.data() + rf.lr_mv.size(), 0.0f);
         rf.use_depth = runner.spec().use_depth;
         rf.use_temporal = runner.spec().use_temporal;
         reader_to_inference.Push(std::move(rf));
@@ -138,7 +150,8 @@ void RunSequencePipelined(const std::string& seq_dir, const std::string& out_dir
         Tensor* prev_ptr = nullptr;
         if (rf->use_temporal) {
           mv_ptr = &rf->lr_mv;
-          if (!have_prev) prev_hr_output = BilinearUpsample2x(rf->lr_rgb);
+          if (!have_prev)
+            prev_hr_output = BilinearUpsample2x(rf->lr_rgb);
           prev_ptr = &prev_hr_output;
         }
         Tensor output = runner.Run(rf->lr_rgb, depth_ptr, mv_ptr, prev_ptr);
@@ -170,15 +183,20 @@ void RunSequencePipelined(const std::string& seq_dir, const std::string& out_dir
 
   // Surface the FIRST exception hit, in stage order -- CLAUDE.md 7.3: "no
   // exceptions crossing thread boundaries silently."
-  if (reader_exception) std::rethrow_exception(reader_exception);
-  if (inference_exception) std::rethrow_exception(inference_exception);
-  if (writer_exception) std::rethrow_exception(writer_exception);
+  if (reader_exception)
+    std::rethrow_exception(reader_exception);
+  if (inference_exception)
+    std::rethrow_exception(inference_exception);
+  if (writer_exception)
+    std::rethrow_exception(writer_exception);
 }
 
 void RunSequencesConcurrently(const std::vector<std::string>& seq_dirs,
-                               const std::string& out_root, const std::string& onnx_path,
-                               int num_threads, ExecutionProvider ep,
-                               const ChannelMap& channel_map) {
+                              const std::string& out_root,
+                              const std::string& onnx_path,
+                              int num_threads,
+                              ExecutionProvider ep,
+                              const ChannelMap& channel_map) {
   std::atomic<size_t> next_index{0};
   std::vector<std::thread> workers;
   std::vector<std::exception_ptr> worker_exceptions(static_cast<size_t>(num_threads));
@@ -190,7 +208,8 @@ void RunSequencesConcurrently(const std::vector<std::string>& seq_dirs,
         OrtModelRunner runner(onnx_path, spec, ep, 1);
         while (true) {
           size_t i = next_index.fetch_add(1, std::memory_order_relaxed);
-          if (i >= seq_dirs.size()) break;
+          if (i >= seq_dirs.size())
+            break;
           fs::path seq_path(seq_dirs[i]);
           fs::path out_dir = fs::path(out_root) / seq_path.filename();
           RunSequencePipelined(seq_dirs[i], out_dir.string(), runner, channel_map);
@@ -202,7 +221,8 @@ void RunSequencesConcurrently(const std::vector<std::string>& seq_dirs,
   }
   for (auto& t : workers) t.join();
   for (auto& e : worker_exceptions) {
-    if (e) std::rethrow_exception(e);
+    if (e)
+      std::rethrow_exception(e);
   }
 }
 

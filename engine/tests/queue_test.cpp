@@ -10,6 +10,7 @@
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <chrono>
 
 #include "frameforge/queue.hpp"
 
@@ -115,7 +116,8 @@ TEST(SpscRingBuffer, ProducerConsumerStressPreservesOrderAndCount) {
   std::thread producer([&] {
     int i = 0;
     while (i < kItems) {
-      if (rb.TryPush(i)) ++i;
+      if (rb.TryPush(i))
+        ++i;
     }
   });
 

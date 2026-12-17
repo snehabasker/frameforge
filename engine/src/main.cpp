@@ -13,7 +13,9 @@
 // frames within one sequence must infer in order, so cross-sequence
 // concurrency is where `--threads` > 1 actually helps).
 
+#include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdio>
 #include <filesystem>
 #include <string>
@@ -80,7 +82,8 @@ Args ParseArgs(int argc, char** argv) {
 
 bool IsDirectSequence(const fs::path& dir) {
   for (const auto& entry : fs::directory_iterator(dir)) {
-    if (entry.path().extension() == ".exr") return true;
+    if (entry.path().extension() == ".exr")
+      return true;
   }
   return false;
 }
@@ -104,7 +107,7 @@ int main(int argc, char** argv) {
   try {
     fs::create_directories(args.output);
     frameforge::ExecutionProvider ep = (args.ep == "cuda") ? frameforge::ExecutionProvider::kCUDA
-                                                            : frameforge::ExecutionProvider::kCPU;
+                                                           : frameforge::ExecutionProvider::kCPU;
 
     auto t_start = std::chrono::steady_clock::now();
 
@@ -114,26 +117,28 @@ int main(int argc, char** argv) {
       frameforge::RunSequencePipelined(args.input, args.output, runner);
       size_t total_frames = 0;
       for (const auto& e : fs::directory_iterator(args.output)) {
-        if (e.path().extension() == ".png") ++total_frames;
+        if (e.path().extension() == ".png")
+          ++total_frames;
       }
       std::printf("processed %zu frame(s)\n", total_frames);
     } else {
       auto seq_dirs_paths = SubSequenceDirs(args.input);
       if (seq_dirs_paths.empty()) {
-        std::fprintf(stderr, "no sequences (frame_*.exr, directly or in subdirs) found under %s\n",
+        std::fprintf(stderr,
+                     "no sequences (frame_*.exr, directly or in subdirs) found under %s\n",
                      args.input.c_str());
         return 1;
       }
       std::vector<std::string> seq_dirs;
       for (auto& p : seq_dirs_paths) seq_dirs.push_back(p.string());
-      frameforge::RunSequencesConcurrently(seq_dirs, args.output, args.model,
-                                            std::max(1, args.threads), ep);
+      frameforge::RunSequencesConcurrently(
+          seq_dirs, args.output, args.model, std::max(1, args.threads), ep);
       std::printf("processed %zu sequence(s)\n", seq_dirs.size());
     }
 
-    auto elapsed = std::chrono::duration<double, std::milli>(
-                       std::chrono::steady_clock::now() - t_start)
-                       .count();
+    auto elapsed =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_start)
+            .count();
     if (args.bench) {
       std::printf("total: %.2f ms\n", elapsed);
     }

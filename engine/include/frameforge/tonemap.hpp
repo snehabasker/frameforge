@@ -18,7 +18,8 @@ inline float ReinhardTonemap(float linear_hdr, float white_point = -1.0f) {
 }
 
 inline float LinearToSrgb(float linear) {
-  if (linear < 0.0f) linear = 0.0f;
+  if (linear < 0.0f)
+    linear = 0.0f;
   if (linear <= 0.0031308f) {
     return linear * 12.92f;
   }
@@ -28,8 +29,10 @@ inline float LinearToSrgb(float linear) {
 }
 
 inline float SrgbToLinear(float srgb) {
-  if (srgb < 0.0f) srgb = 0.0f;
-  if (srgb > 1.0f) srgb = 1.0f;
+  if (srgb < 0.0f)
+    srgb = 0.0f;
+  if (srgb > 1.0f)
+    srgb = 1.0f;
   if (srgb <= 0.04045f) {
     return srgb / 12.92f;
   }

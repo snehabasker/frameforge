@@ -1,6 +1,8 @@
 // Tensor layout conversion tests (CLAUDE.md 7.4: "Tensor layout conversion
 // (HWC <-> NCHW, tonemap round-trip)").
 #include <gtest/gtest.h>
+#include <cstddef>
+#include <vector>
 
 #include "frameforge/tensor.hpp"
 
@@ -34,9 +36,15 @@ TEST(Tensor, HwcToNchwKnownValue) {
   int h = 2, w = 2, c = 2;
   std::vector<float> hwc = {
       // (y=0,x=0): ch0,ch1    (y=0,x=1): ch0,ch1
-      1.0f, 2.0f, 3.0f, 4.0f,
+      1.0f,
+      2.0f,
+      3.0f,
+      4.0f,
       // (y=1,x=0): ch0,ch1    (y=1,x=1): ch0,ch1
-      5.0f, 6.0f, 7.0f, 8.0f,
+      5.0f,
+      6.0f,
+      7.0f,
+      8.0f,
   };
   frameforge::Tensor nchw = frameforge::HwcToNchw(hwc, h, w, c);
   EXPECT_FLOAT_EQ(nchw.at(0, 0, 0, 0), 1.0f);
