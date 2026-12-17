@@ -1,5 +1,7 @@
 # FrameForge
 
+[![CI](https://github.com/snehabasker/frameforge/actions/workflows/ci.yml/badge.svg)](https://github.com/snehabasker/frameforge/actions/workflows/ci.yml)
+
 A small, distilled, temporally stable neural upscaler for real-time rendered frames (960x540 -> 1920x1080, x2), trained in PyTorch and shipped as a multithreaded C++ inference engine.
 
 ## Comparison
@@ -41,7 +43,7 @@ Caveats, same spirit as the rest of this README: the quality columns are **smoke
 - **Where the model loses (expected, not yet measured at scale)**: `scripts/extract_failure_crops.py` finds worst-error crops automatically, but the synthetic fixture has no disocclusions, thin geometry, fast motion, or specular highlights to characterize -- the categories CLAUDE.md asks about need the real rendered dataset (see Limitations). What IS known: the current motion-vector convention (`frameforge.data.exr_io.blender_vector_to_backward_flow`) is an documented, synthetic-data-verified *assumption* about Blender's real Vector pass, not yet empirically confirmed against a real render -- if wrong, temporal quality on real data would be the first place it shows up.
 - **SpscRingBuffer beats BlockingQueue by 1.3x-8.6x** (depending on item count and metric) in real benchmarks on this machine -- the one profiling-driven optimization made for the engine, see `docs/RESULTS.md`.
 - **INT8 quantization shrinks the model 2.3-2.7x and cuts CPU latency 3.9-4.0x on one thread (5.9-6.3x on 16)** with a 0.01-0.02 dB change in PSNR against ground truth on the fixture sequence (details and caveats in the INT8 section above). It is a smoke-test-scale quality result, and absolute latency (0.76-0.8 s/frame at 16 threads) is still far from real-time.
-- **Verification gaps are open, not hidden**: CI now runs on GitHub, but is **not green** (see Limitations); ASan/UBSan/TSan are therefore still unconfirmed, and CPU flamegraphs need Linux `perf`, unavailable on this dev machine.
+- **CI is green on GitHub**: gcc and clang release builds (31+2 GoogleTest cases), ASan+UBSan over the whole suite, TSan over the concurrency tests, clang-format, clang-tidy and the Python suite. Getting it there found a **real bug**: `SpscRingBuffer::TryPush` took its argument by value, so a push that failed because the ring was full destroyed the caller's item and the pipeline's retry loop then pushed an empty one -- frames could silently go missing whenever the writer fell behind. The int-based stress tests could not see it; a move-only regression test lost 302 of 50,000 items before the fix and none after (D11). CPU flamegraphs still need Linux `perf`, unavailable on this dev machine.
 
 ## Architecture
 
@@ -120,7 +122,7 @@ This codebase was built in an environment with **no Blender and no GPU-attached 
 Other open items, all documented in `docs/DECISIONS.md`:
 
 - Blender's Vector-pass sign/axis/unit convention is an informed assumption (D4), verified against synthetic data, not yet against a real render.
-- **CI is not green.** The repository is on GitHub and the workflow has run twice; in both runs `cpp-release (clang)` passed but `cpp-release (gcc)`, `cpp-asan-ubsan`, `cpp-tsan`, `cpp-lint` (clang-format) and the `python` job failed. The causes are **not yet diagnosed** (job logs need authentication). Locally on Windows, `ruff` is clean and all 72 Python tests pass, so the Linux failures are not explained by the code failing here. Until they are fixed, the sanitizer jobs (D8) have not actually verified anything.
+- clang-tidy reports ~125 non-blocking warnings in our own code, mostly style (`readability-uppercase-literal-suffix`, braces) plus benign int->float narrowing in image-index math; only `bugprone-use-after-move` is enforced as an error so far (D11).
 - CPU flamegraphs need Linux `perf`, unavailable here (`scripts/flamegraph.sh` is written and documented, not run).
 - Teacher-cache + on-the-fly cropping interact imperfectly (D6): the cache covers full-frame training; cropped training falls back to live teacher inference per-step, correctly but not as fast as intended.
 
@@ -139,6 +141,6 @@ Full spec: [`CLAUDE.md`](CLAUDE.md). Design decision log: [`docs/DECISIONS.md`](
 | M2 | Teacher + student | done |
 | M3 | Distillation + eval | done (verified on synthetic fixture; real matrix run pending real data) |
 | M4 | Export + engine core | done |
-| M5 | Concurrency + perf | done locally (ASan/TSan/flamegraph unverified: Linux CI currently failing, see Limitations) |
+| M5 | Concurrency + perf | done; ASan+UBSan and TSan verified in CI (flamegraph not run: needs Linux `perf`) |
 | M6 | Polish | done |
 | Post-M6 | INT8 quantization + CPU benchmark | done (smoke-test-scale quality; `docs/QUANTIZATION.md`) |

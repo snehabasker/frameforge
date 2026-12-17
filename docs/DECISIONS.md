@@ -95,3 +95,11 @@ Format: context -> decision -> consequence, 3-6 lines each. Newest at bottom.
 **Decision:** Add `CosineAnnealingLR(T_max=300)` so training settles, keep the relative check (final < 0.2 x initial) as the actual "overfits" property, and set the absolute bound to 0.05, above the measured seed spread.
 
 **Consequence:** The test checks the same mechanism (`run_unroll`, BPTT, Adam) without depending on where an oscillation happens to stop. The bound is a measured margin, not a tuned pass.
+
+## D11. CI made green; SpscRingBuffer::TryPush no longer consumes its argument on failure
+
+**Context:** CI had never passed. Causes, once the logs were read: gcc-12 rejected `fsr1.hpp` (`size_t` without `<cstddef>`; clang's headers provide it transitively), 252 clang-format violations, a fragile Python threshold (D10), and `ubuntu-latest` moving to 26.04, which no longer packages clang-15 / clang-format-15 / clang-tidy-15. Once clang-tidy actually ran it flagged `bugprone-use-after-move` in the pipeline's `BlockingSpsc::Push`: it retried `ring_.TryPush(std::move(item))`, and `TryPush(T item)` took its argument by value, so a push that failed on a full ring had already moved the item into the parameter and destroyed it; the retry pushed a moved-from object. Pipeline queues hold 4 items and the fixtures are short, and the queue stress tests use `int` (moving copies), so no test could see it. A move-only stress test (`std::unique_ptr<int>`, the pipeline's retry pattern) lost 302 of 50,000 items before the fix.
+
+**Decision:** `TryPush(const T&)` / `TryPush(T&&)`, moving only after a free slot is confirmed. Regression tests `FailedPushDoesNotConsumeMovedItem` and `RetryPushOfMoveOnlyItemsLosesNothingUnderContention` (the latter runs under TSan via the `Ring` filter). clang-format applied to the committed style, standard headers included where used, CI runners pinned to `ubuntu-24.04`, and `bugprone-use-after-move` promoted to a clang-tidy error.
+
+**Consequence:** All six CI jobs pass; the sanitizer jobs (D8) now verify something. The queue benchmark is unaffected (it pushes `int` lvalues through the `const T&` overload, the same work as before). ~125 non-blocking clang-tidy style warnings remain, listed in the README.

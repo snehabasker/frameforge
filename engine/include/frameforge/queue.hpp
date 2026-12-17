@@ -100,16 +100,14 @@ public:
 
   // Returns false if full (non-blocking by design -- callers needing to
   // block should pair this with their own backoff/condvar, or use
-  // BlockingQueue instead).
-  bool TryPush(T item) {
-    size_t head = head_.load(std::memory_order_relaxed);
-    size_t tail = tail_.load(std::memory_order_acquire);
-    if (head - tail >= buffer_.size()) {
-      return false;  // full
-    }
-    buffer_[head & mask_] = std::move(item);
-    head_.store(head + 1, std::memory_order_release);
-    return true;
+  // BlockingQueue instead). A failed push leaves the argument untouched:
+  // an rvalue is moved from only once a free slot is confirmed, so callers
+  // can retry with the same object.
+  bool TryPush(const T& item) {
+    return PushImpl(item);
+  }
+  bool TryPush(T&& item) {
+    return PushImpl(std::move(item));
   }
 
   // Returns std::nullopt if empty.
@@ -129,6 +127,18 @@ public:
   }
 
 private:
+  template <typename U>
+  bool PushImpl(U&& item) {
+    size_t head = head_.load(std::memory_order_relaxed);
+    size_t tail = tail_.load(std::memory_order_acquire);
+    if (head - tail >= buffer_.size()) {
+      return false;  // full; item not consumed
+    }
+    buffer_[head & mask_] = std::forward<U>(item);
+    head_.store(head + 1, std::memory_order_release);
+    return true;
+  }
+
   static size_t RoundUpPow2(size_t v) {
     size_t p = 1;
     while (p < v) p <<= 1;
