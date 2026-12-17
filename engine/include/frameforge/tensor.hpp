@@ -11,28 +11,46 @@
 namespace frameforge {
 
 class Tensor {
- public:
+public:
   Tensor() = default;
   Tensor(int n, int c, int h, int w)
       : n_(n), c_(c), h_(h), w_(w), data_(static_cast<size_t>(n) * c * h * w, 0.0f) {}
 
-  int n() const { return n_; }
-  int c() const { return c_; }
-  int h() const { return h_; }
-  int w() const { return w_; }
-  size_t size() const { return data_.size(); }
+  int n() const {
+    return n_;
+  }
+  int c() const {
+    return c_;
+  }
+  int h() const {
+    return h_;
+  }
+  int w() const {
+    return w_;
+  }
+  size_t size() const {
+    return data_.size();
+  }
 
-  float* data() { return data_.data(); }
-  const float* data() const { return data_.data(); }
+  float* data() {
+    return data_.data();
+  }
+  const float* data() const {
+    return data_.data();
+  }
 
   float& at(int ni, int ci, int hi, int wi) {
     return data_[Index(ni, ci, hi, wi)];
   }
-  float at(int ni, int ci, int hi, int wi) const { return data_[Index(ni, ci, hi, wi)]; }
+  float at(int ni, int ci, int hi, int wi) const {
+    return data_[Index(ni, ci, hi, wi)];
+  }
 
-  std::vector<int64_t> shape() const { return {n_, c_, h_, w_}; }
+  std::vector<int64_t> shape() const {
+    return {n_, c_, h_, w_};
+  }
 
- private:
+private:
   size_t Index(int ni, int ci, int hi, int wi) const {
     return (((static_cast<size_t>(ni) * c_ + ci) * h_ + hi) * w_ + wi);
   }
@@ -59,7 +77,7 @@ inline Tensor HwcToNchw(const std::vector<float>& hwc, int h, int w, int c) {
 inline std::vector<float> NchwToHwc(const Tensor& t) {
   if (t.n() != 1) {
     throw std::invalid_argument("NchwToHwc: only batch size 1 supported, got n=" +
-                                 std::to_string(t.n()));
+                                std::to_string(t.n()));
   }
   std::vector<float> out(static_cast<size_t>(t.h()) * t.w() * t.c());
   for (int y = 0; y < t.h(); ++y) {

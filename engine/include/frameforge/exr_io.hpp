@@ -49,8 +49,8 @@ struct ChannelMap {
 // per-sequence contract) -- this function only does the raw EXR -> tensor
 // step.
 struct RawFramePasses {
-  Tensor combined;  // (1, 3, H, W), linear HDR
-  Tensor depth;     // (1, 1, H, W), raw Z
+  Tensor combined;            // (1, 3, H, W), linear HDR
+  Tensor depth;               // (1, 1, H, W), raw Z
   Tensor vector_to_previous;  // (1, 2, H, W), raw Blender units
 };
 

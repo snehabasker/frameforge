@@ -13,6 +13,7 @@
 #include <mutex>
 #include <optional>
 #include <queue>
+#include <utility>
 #include <vector>
 
 namespace frameforge {
@@ -24,14 +25,15 @@ namespace frameforge {
 // shutdown on error or SIGINT").
 template <typename T>
 class BlockingQueue {
- public:
+public:
   explicit BlockingQueue(size_t capacity) : capacity_(capacity) {}
 
   // Returns false if the queue was closed before the item could be pushed.
   bool Push(T item) {
     std::unique_lock<std::mutex> lock(mutex_);
     not_full_.wait(lock, [&] { return closed_ || queue_.size() < capacity_; });
-    if (closed_) return false;
+    if (closed_)
+      return false;
     queue_.push(std::move(item));
     lock.unlock();
     not_empty_.notify_one();
@@ -66,7 +68,7 @@ class BlockingQueue {
     return queue_.size();
   }
 
- private:
+private:
   size_t capacity_;
   std::mutex mutex_;
   std::condition_variable not_empty_;
@@ -92,22 +94,20 @@ class BlockingQueue {
 // the wrap-around index math is a cheap mask instead of a modulo.
 template <typename T>
 class SpscRingBuffer {
- public:
-  explicit SpscRingBuffer(size_t capacity) : mask_(RoundUpPow2(capacity) - 1),
-                                              buffer_(RoundUpPow2(capacity)) {}
+public:
+  explicit SpscRingBuffer(size_t capacity)
+      : mask_(RoundUpPow2(capacity) - 1), buffer_(RoundUpPow2(capacity)) {}
 
   // Returns false if full (non-blocking by design -- callers needing to
   // block should pair this with their own backoff/condvar, or use
-  // BlockingQueue instead).
-  bool TryPush(T item) {
-    size_t head = head_.load(std::memory_order_relaxed);
-    size_t tail = tail_.load(std::memory_order_acquire);
-    if (head - tail >= buffer_.size()) {
-      return false;  // full
-    }
-    buffer_[head & mask_] = std::move(item);
-    head_.store(head + 1, std::memory_order_release);
-    return true;
+  // BlockingQueue instead). A failed push leaves the argument untouched:
+  // an rvalue is moved from only once a free slot is confirmed, so callers
+  // can retry with the same object.
+  bool TryPush(const T& item) {
+    return PushImpl(item);
+  }
+  bool TryPush(T&& item) {
+    return PushImpl(std::move(item));
   }
 
   // Returns std::nullopt if empty.
@@ -122,9 +122,23 @@ class SpscRingBuffer {
     return item;
   }
 
-  size_t Capacity() const { return buffer_.size(); }
+  size_t Capacity() const {
+    return buffer_.size();
+  }
 
- private:
+private:
+  template <typename U>
+  bool PushImpl(U&& item) {
+    size_t head = head_.load(std::memory_order_relaxed);
+    size_t tail = tail_.load(std::memory_order_acquire);
+    if (head - tail >= buffer_.size()) {
+      return false;  // full; item not consumed
+    }
+    buffer_[head & mask_] = std::forward<U>(item);
+    head_.store(head + 1, std::memory_order_release);
+    return true;
+  }
+
   static size_t RoundUpPow2(size_t v) {
     size_t p = 1;
     while (p < v) p <<= 1;

@@ -5,8 +5,12 @@
 // -DFRAMEFORGE_ENABLE_TSAN=ON) to catch any data race, not just the
 // functional correctness checked here.
 #include <atomic>
+#include <chrono>
+#include <memory>
 #include <numeric>
+#include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -108,6 +112,66 @@ TEST(SpscRingBuffer, FifoOrderSingleThread) {
   EXPECT_FALSE(rb.TryPop().has_value());  // empty
 }
 
+// Regression: TryPush used to take its argument by value, so a push that
+// failed because the ring was full had already moved the caller's object
+// into the parameter and destroyed it. A retry then pushed a moved-from
+// (empty) object. int items cannot show this -- moving an int copies it.
+TEST(SpscRingBuffer, FailedPushDoesNotConsumeMovedItem) {
+  frameforge::SpscRingBuffer<std::string> rb(2);
+  ASSERT_TRUE(rb.TryPush(std::string("a")));
+  ASSERT_TRUE(rb.TryPush(std::string("b")));
+  std::string payload = "payload that must survive a failed push";
+  EXPECT_FALSE(rb.TryPush(std::move(payload)));  // full
+  EXPECT_EQ(payload, "payload that must survive a failed push");
+  ASSERT_TRUE(rb.TryPop().has_value());
+  EXPECT_TRUE(rb.TryPush(std::move(payload)));
+  ASSERT_TRUE(rb.TryPop().has_value());
+  auto last = rb.TryPop();
+  ASSERT_TRUE(last.has_value());
+  EXPECT_EQ(*last, "payload that must survive a failed push");
+}
+
+// The pipeline's BlockingSpsc retries TryPush(std::move(item)) until it
+// succeeds; with a small ring and a move-only payload, every item must
+// arrive intact and in order.
+TEST(SpscRingBuffer, RetryPushOfMoveOnlyItemsLosesNothingUnderContention) {
+  constexpr int kItems = 50000;
+  frameforge::SpscRingBuffer<std::unique_ptr<int>> rb(4);
+
+  std::thread producer([&] {
+    for (int i = 0; i < kItems; ++i) {
+      auto item = std::make_unique<int>(i);
+      while (!rb.TryPush(std::move(item))) {
+        std::this_thread::yield();
+      }
+    }
+  });
+
+  std::vector<int> received;
+  received.reserve(kItems);
+  int nulls = 0;
+  std::thread consumer([&] {
+    while (static_cast<int>(received.size()) + nulls < kItems) {
+      if (auto v = rb.TryPop()) {
+        if (*v) {
+          received.push_back(**v);
+        } else {
+          ++nulls;
+        }
+      }
+    }
+  });
+
+  producer.join();
+  consumer.join();
+
+  EXPECT_EQ(nulls, 0) << "moved-from items were pushed after failed TryPush calls";
+  ASSERT_EQ(static_cast<int>(received.size()), kItems);
+  for (int i = 0; i < kItems; ++i) {
+    ASSERT_EQ(received[i], i) << "order violated at index " << i;
+  }
+}
+
 TEST(SpscRingBuffer, ProducerConsumerStressPreservesOrderAndCount) {
   constexpr int kItems = 200000;
   frameforge::SpscRingBuffer<int> rb(256);
@@ -115,7 +179,8 @@ TEST(SpscRingBuffer, ProducerConsumerStressPreservesOrderAndCount) {
   std::thread producer([&] {
     int i = 0;
     while (i < kItems) {
-      if (rb.TryPush(i)) ++i;
+      if (rb.TryPush(i))
+        ++i;
     }
   });
 

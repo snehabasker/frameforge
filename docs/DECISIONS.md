@@ -87,3 +87,19 @@ Format: context -> decision -> consequence, 3-6 lines each. Newest at bottom.
 **Decision (queue choice):** `engine/bench/queue_bench.cpp` measured `SpscRingBuffer` at ~1.2x (1000 items) to ~5.6x (100,000 items) the throughput of `BlockingQueue` on this hardware (see docs/RESULTS.md for the numbers and hardware/software versions). `SpscRingBuffer` is the pipeline's default per CLAUDE.md 7.3's "keep the better one as default."
 
 **Consequence:** The engine is genuinely built, linked, and tested on this machine (31/31 GoogleTest cases passing, including engine-output-vs-PyTorch-reference and tiled-vs-untiled equivalence), not just written against documentation. The honest architectural limit above (reader/inference can't overlap) is recorded here and in `docs/ARCHITECTURE.md` rather than glossed over.
+
+## D10. Overfit sanity test: cosine LR decay and a measured absolute bound
+
+**Context:** `python/tests/test_overfit_sanity.py` failed on Linux CI (final L1 0.0350 against a 0.03 bound) while passing on Windows (0.025). At a constant Adam LR of 2e-3 the loss is still oscillating at step 300 (0.029 -> 0.037 -> 0.042 over steps 200-300), so the end point moves with tiny platform floating-point differences. Over seeds 0-4 the final loss was 0.024-0.041 with a constant LR, 0.020-0.036 with cosine decay: a 0.03 bound fails some seeds either way. It had been set from a single run.
+
+**Decision:** Add `CosineAnnealingLR(T_max=300)` so training settles, keep the relative check (final < 0.2 x initial) as the actual "overfits" property, and set the absolute bound to 0.05, above the measured seed spread.
+
+**Consequence:** The test checks the same mechanism (`run_unroll`, BPTT, Adam) without depending on where an oscillation happens to stop. The bound is a measured margin, not a tuned pass.
+
+## D11. CI made green; SpscRingBuffer::TryPush no longer consumes its argument on failure
+
+**Context:** CI had never passed. Causes, once the logs were read: gcc-12 rejected `fsr1.hpp` (`size_t` without `<cstddef>`; clang's headers provide it transitively), 252 clang-format violations, a fragile Python threshold (D10), and `ubuntu-latest` moving to 26.04, which no longer packages clang-15 / clang-format-15 / clang-tidy-15. Once clang-tidy actually ran it flagged `bugprone-use-after-move` in the pipeline's `BlockingSpsc::Push`: it retried `ring_.TryPush(std::move(item))`, and `TryPush(T item)` took its argument by value, so a push that failed on a full ring had already moved the item into the parameter and destroyed it; the retry pushed a moved-from object. Pipeline queues hold 4 items and the fixtures are short, and the queue stress tests use `int` (moving copies), so no test could see it. A move-only stress test (`std::unique_ptr<int>`, the pipeline's retry pattern) lost 302 of 50,000 items before the fix.
+
+**Decision:** `TryPush(const T&)` / `TryPush(T&&)`, moving only after a free slot is confirmed. Regression tests `FailedPushDoesNotConsumeMovedItem` and `RetryPushOfMoveOnlyItemsLosesNothingUnderContention` (the latter runs under TSan via the `Ring` filter). clang-format applied to the committed style, standard headers included where used, CI runners pinned to `ubuntu-24.04`, and `bugprone-use-after-move` promoted to a clang-tidy error.
+
+**Consequence:** All six CI jobs pass; the sanitizer jobs (D8) now verify something. The queue benchmark is unaffected (it pushes `int` lvalues through the `const T&` overload, the same work as before). ~125 non-blocking clang-tidy style warnings remain, listed in the README.

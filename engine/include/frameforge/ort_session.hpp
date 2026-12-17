@@ -39,21 +39,27 @@ struct ModelIoSpec {
 };
 
 class OrtModelRunner {
- public:
-  OrtModelRunner(const std::string& onnx_path, const ModelIoSpec& spec,
-                 ExecutionProvider ep = ExecutionProvider::kCPU, int intra_op_threads = 1);
+public:
+  OrtModelRunner(const std::string& onnx_path,
+                 const ModelIoSpec& spec,
+                 ExecutionProvider ep = ExecutionProvider::kCPU,
+                 int intra_op_threads = 1);
 
   // Runs one recurrent step. `prev_hr_output` may be null (as a Tensor with
   // n()==0) only if `spec.use_temporal` is false; when temporal, the caller
   // must supply a concrete tensor (bilinear-upsampled lr_rgb for the first
   // frame) -- see export_onnx.py's docstring for why the ONNX graph can't
   // do that substitution itself.
-  Tensor Run(const Tensor& lr_rgb, const Tensor* lr_depth, const Tensor* lr_mv,
+  Tensor Run(const Tensor& lr_rgb,
+             const Tensor* lr_depth,
+             const Tensor* lr_mv,
              const Tensor* prev_hr_output);
 
-  const ModelIoSpec& spec() const { return spec_; }
+  const ModelIoSpec& spec() const {
+    return spec_;
+  }
 
- private:
+private:
   Ort::Value MakeInputTensor(const Tensor& t);
 
   ModelIoSpec spec_;

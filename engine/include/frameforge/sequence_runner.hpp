@@ -18,7 +18,8 @@ namespace frameforge {
 // maintaining the recurrent prev_hr_output state exactly as
 // python/frameforge/train.run_unroll does. Returns one HR output tensor
 // per frame, in order.
-std::vector<Tensor> RunSequence(const std::string& seq_dir, OrtModelRunner& runner,
-                                 const ChannelMap& channel_map = ChannelMap{});
+std::vector<Tensor> RunSequence(const std::string& seq_dir,
+                                OrtModelRunner& runner,
+                                const ChannelMap& channel_map = ChannelMap{});
 
 }  // namespace frameforge

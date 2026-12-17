@@ -1,7 +1,11 @@
 #include "frameforge/ort_session.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <memory>
 #include <stdexcept>
+#include <string>
+#include <vector>
 
 namespace frameforge {
 
@@ -13,8 +17,10 @@ std::wstring ToWide(const std::string& s) {
 
 }  // namespace
 
-OrtModelRunner::OrtModelRunner(const std::string& onnx_path, const ModelIoSpec& spec,
-                                ExecutionProvider ep, int intra_op_threads)
+OrtModelRunner::OrtModelRunner(const std::string& onnx_path,
+                               const ModelIoSpec& spec,
+                               ExecutionProvider ep,
+                               int intra_op_threads)
     : spec_(spec),
       env_(ORT_LOGGING_LEVEL_WARNING, "frameforge"),
       memory_info_(Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault)) {
@@ -59,12 +65,14 @@ OrtModelRunner::OrtModelRunner(const std::string& onnx_path, const ModelIoSpec& 
 
 Ort::Value OrtModelRunner::MakeInputTensor(const Tensor& t) {
   auto shape = t.shape();
-  return Ort::Value::CreateTensor<float>(memory_info_, const_cast<float*>(t.data()), t.size(),
-                                          shape.data(), shape.size());
+  return Ort::Value::CreateTensor<float>(
+      memory_info_, const_cast<float*>(t.data()), t.size(), shape.data(), shape.size());
 }
 
-Tensor OrtModelRunner::Run(const Tensor& lr_rgb, const Tensor* lr_depth, const Tensor* lr_mv,
-                            const Tensor* prev_hr_output) {
+Tensor OrtModelRunner::Run(const Tensor& lr_rgb,
+                           const Tensor* lr_depth,
+                           const Tensor* lr_mv,
+                           const Tensor* prev_hr_output) {
   std::vector<Ort::Value> inputs;
   inputs.push_back(MakeInputTensor(lr_rgb));
 
@@ -84,18 +92,24 @@ Tensor OrtModelRunner::Run(const Tensor& lr_rgb, const Tensor* lr_depth, const T
 
   if (inputs.size() != input_names_c_.size()) {
     throw std::runtime_error("input count mismatch: model expects " +
-                              std::to_string(input_names_c_.size()) + ", spec provided " +
-                              std::to_string(inputs.size()) +
-                              " (check ModelIoSpec matches the exported variant)");
+                             std::to_string(input_names_c_.size()) + ", spec provided " +
+                             std::to_string(inputs.size()) +
+                             " (check ModelIoSpec matches the exported variant)");
   }
 
   const char* output_names[] = {"output"};
-  auto outputs = session_->Run(Ort::RunOptions{nullptr}, input_names_c_.data(), inputs.data(),
-                                inputs.size(), output_names, 1);
+  auto outputs = session_->Run(Ort::RunOptions{nullptr},
+                               input_names_c_.data(),
+                               inputs.data(),
+                               inputs.size(),
+                               output_names,
+                               1);
 
   auto out_shape = outputs[0].GetTensorTypeAndShapeInfo().GetShape();
-  Tensor result(static_cast<int>(out_shape[0]), static_cast<int>(out_shape[1]),
-                static_cast<int>(out_shape[2]), static_cast<int>(out_shape[3]));
+  Tensor result(static_cast<int>(out_shape[0]),
+                static_cast<int>(out_shape[1]),
+                static_cast<int>(out_shape[2]),
+                static_cast<int>(out_shape[3]));
   const float* out_data = outputs[0].GetTensorData<float>();
   std::copy(out_data, out_data + result.size(), result.data());
   return result;

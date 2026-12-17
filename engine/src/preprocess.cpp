@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <limits>
+#include <vector>
 
 #include "frameforge/tonemap.hpp"
 
@@ -36,7 +38,8 @@ void NormalizeDepthInPlace(std::vector<Tensor>& depths) {
   for (auto& d : depths) {
     for (size_t i = 0; i < d.size(); ++i) {
       float v = d.data()[i];
-      if (!std::isfinite(v)) v = d_max;
+      if (!std::isfinite(v))
+        v = d_max;
       d.data()[i] = (v - d_min) / (d_max - d_min + eps);
     }
   }

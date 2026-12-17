@@ -34,6 +34,10 @@ def test_student_overfits_single_synthetic_sequence():
 
     model = FrameForgeNet(variant="temporal", channels=32, num_blocks=6)
     optimizer = torch.optim.Adam(model.parameters(), lr=2e-3)
+    # Cosine decay so training settles: at a constant 2e-3 the loss is still oscillating at
+    # step 300 (0.029 -> 0.037 -> 0.042 between steps 200 and 300), and the end point moves
+    # with tiny platform floating-point differences (0.025 on Windows, 0.035 on Linux CI).
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=300)
 
     with torch.no_grad():
         initial_out = run_unroll(model, sample)
@@ -46,6 +50,7 @@ def test_student_overfits_single_synthetic_sequence():
         loss = F.l1_loss(out, sample.hr_rgb)
         loss.backward()
         optimizer.step()
+        scheduler.step()
 
     model.eval()
     with torch.no_grad():
@@ -56,4 +61,7 @@ def test_student_overfits_single_synthetic_sequence():
         f"expected the model to overfit this single sequence: "
         f"initial_loss={initial_loss:.4f}, final_loss={final_loss:.4f}"
     )
-    assert final_loss < 0.03, f"absolute overfit loss too high: {final_loss:.4f}"
+    # Measured spread of the final loss over seeds 0-4 with this schedule: 0.020-0.036
+    # (docs/DECISIONS.md). The bound sits above that spread; the relative check above is
+    # the actual "it overfits" property.
+    assert final_loss < 0.05, f"absolute overfit loss too high: {final_loss:.4f}"

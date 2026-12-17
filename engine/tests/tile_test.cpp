@@ -12,6 +12,7 @@
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <cstddef>
 
 #include "frameforge/exr_io.hpp"
 #include "frameforge/ort_session.hpp"
@@ -25,20 +26,23 @@ namespace {
 std::string FindPython() {
 #ifdef FRAMEFORGE_PROJECT_ROOT
   fs::path venv_py = fs::path(FRAMEFORGE_PROJECT_ROOT) / ".venv" / "Scripts" / "python.exe";
-  if (fs::exists(venv_py)) return venv_py.string();
+  if (fs::exists(venv_py))
+    return venv_py.string();
   venv_py = fs::path(FRAMEFORGE_PROJECT_ROOT) / ".venv" / "bin" / "python";
-  if (fs::exists(venv_py)) return venv_py.string();
+  if (fs::exists(venv_py))
+    return venv_py.string();
 #endif
   return "";
 }
 
-bool ExportModel(const std::string& python, const std::string& seq_parent_dir,
-                  const std::string& out_dir) {
+bool ExportModel(const std::string& python,
+                 const std::string& seq_parent_dir,
+                 const std::string& out_dir) {
 #ifdef FRAMEFORGE_PROJECT_ROOT
   std::string root = FRAMEFORGE_PROJECT_ROOT;
   std::string inner = "\"" + python + "\" \"" + root +
-                       "/scripts/export_reference_sequence.py\" --seq-dir \"" + seq_parent_dir +
-                       "\" --out \"" + out_dir + "\" --config \"" + root + "/configs/data.yaml\"";
+                      "/scripts/export_reference_sequence.py\" --seq-dir \"" + seq_parent_dir +
+                      "\" --out \"" + out_dir + "\" --config \"" + root + "/configs/data.yaml\"";
 #ifdef _WIN32
   std::string cmd = "\"" + inner + "\"";
 #else
@@ -46,7 +50,9 @@ bool ExportModel(const std::string& python, const std::string& seq_parent_dir,
 #endif
   return std::system(cmd.c_str()) == 0;
 #else
-  (void)python; (void)seq_parent_dir; (void)out_dir;
+  (void)python;
+  (void)seq_parent_dir;
+  (void)out_dir;
   return false;
 #endif
 }
@@ -67,12 +73,12 @@ TEST(Tile, TiledMatchesUntiledWithinTolerance) {
   }
 
   frameforge::ModelIoSpec spec;
-  frameforge::OrtModelRunner runner((out_dir / "model.onnx").string(), spec,
-                                     frameforge::ExecutionProvider::kCPU, 1);
+  frameforge::OrtModelRunner runner(
+      (out_dir / "model.onnx").string(), spec, frameforge::ExecutionProvider::kCPU, 1);
 
   frameforge::ChannelMap channel_map;
-  auto frame1 = frameforge::LoadFramePasses(seq_parent + "/synthetic_pan_00/lr/frame_0001.exr",
-                                             channel_map);
+  auto frame1 =
+      frameforge::LoadFramePasses(seq_parent + "/synthetic_pan_00/lr/frame_0001.exr", channel_map);
   frameforge::Tensor lr_rgb = frameforge::ApplyTonemap(frame1.combined);
   std::vector<frameforge::Tensor> depths = {frame1.depth};
   frameforge::NormalizeDepthInPlace(depths);
@@ -80,8 +86,13 @@ TEST(Tile, TiledMatchesUntiledWithinTolerance) {
   frameforge::Tensor prev_hr = frameforge::BilinearUpsample2x(lr_rgb);
 
   frameforge::Tensor untiled = runner.Run(lr_rgb, &depths[0], &lr_mv, &prev_hr);
-  frameforge::Tensor tiled = frameforge::RunTiled(runner, lr_rgb, &depths[0], &lr_mv, &prev_hr,
-                                                   /*tile_size=*/24, /*overlap=*/8);
+  frameforge::Tensor tiled = frameforge::RunTiled(runner,
+                                                  lr_rgb,
+                                                  &depths[0],
+                                                  &lr_mv,
+                                                  &prev_hr,
+                                                  /*tile_size=*/24,
+                                                  /*overlap=*/8);
 
   ASSERT_EQ(tiled.h(), untiled.h());
   ASSERT_EQ(tiled.w(), untiled.w());
@@ -115,11 +126,11 @@ TEST(Tile, ZeroTileSizeRunsUntiledIdentically) {
   }
 
   frameforge::ModelIoSpec spec;
-  frameforge::OrtModelRunner runner((out_dir / "model.onnx").string(), spec,
-                                     frameforge::ExecutionProvider::kCPU, 1);
+  frameforge::OrtModelRunner runner(
+      (out_dir / "model.onnx").string(), spec, frameforge::ExecutionProvider::kCPU, 1);
   frameforge::ChannelMap channel_map;
-  auto frame1 = frameforge::LoadFramePasses(seq_parent + "/synthetic_pan_00/lr/frame_0001.exr",
-                                             channel_map);
+  auto frame1 =
+      frameforge::LoadFramePasses(seq_parent + "/synthetic_pan_00/lr/frame_0001.exr", channel_map);
   frameforge::Tensor lr_rgb = frameforge::ApplyTonemap(frame1.combined);
   std::vector<frameforge::Tensor> depths = {frame1.depth};
   frameforge::NormalizeDepthInPlace(depths);
@@ -127,8 +138,13 @@ TEST(Tile, ZeroTileSizeRunsUntiledIdentically) {
   frameforge::Tensor prev_hr = frameforge::BilinearUpsample2x(lr_rgb);
 
   frameforge::Tensor a = runner.Run(lr_rgb, &depths[0], &lr_mv, &prev_hr);
-  frameforge::Tensor b = frameforge::RunTiled(runner, lr_rgb, &depths[0], &lr_mv, &prev_hr,
-                                               /*tile_size=*/0, /*overlap=*/8);
+  frameforge::Tensor b = frameforge::RunTiled(runner,
+                                              lr_rgb,
+                                              &depths[0],
+                                              &lr_mv,
+                                              &prev_hr,
+                                              /*tile_size=*/0,
+                                              /*overlap=*/8);
   ASSERT_EQ(a.size(), b.size());
   for (size_t i = 0; i < a.size(); ++i) {
     EXPECT_FLOAT_EQ(a.data()[i], b.data()[i]);

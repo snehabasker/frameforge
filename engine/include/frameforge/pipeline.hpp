@@ -29,8 +29,10 @@ namespace frameforge {
 // connected by SpscRingBuffer queues. Produces byte-identical output to
 // the sequential frameforge::RunSequence (same math, just overlapped) --
 // see tests/pipeline_test.cpp's equivalence check.
-void RunSequencePipelined(const std::string& seq_dir, const std::string& out_dir,
-                           OrtModelRunner& runner, const ChannelMap& channel_map = ChannelMap{});
+void RunSequencePipelined(const std::string& seq_dir,
+                          const std::string& out_dir,
+                          OrtModelRunner& runner,
+                          const ChannelMap& channel_map = ChannelMap{});
 
 // Processes multiple sequences concurrently using `num_threads` workers,
 // each running RunSequencePipelined on one sequence at a time. Each worker
@@ -39,8 +41,10 @@ void RunSequencePipelined(const std::string& seq_dir, const std::string& out_dir
 // across threads, sidestepping any question of ONNX Runtime's
 // concurrent-Run() thread-safety guarantees for this project's purposes.
 void RunSequencesConcurrently(const std::vector<std::string>& seq_dirs,
-                               const std::string& out_root, const std::string& onnx_path,
-                               int num_threads, ExecutionProvider ep,
-                               const ChannelMap& channel_map = ChannelMap{});
+                              const std::string& out_root,
+                              const std::string& onnx_path,
+                              int num_threads,
+                              ExecutionProvider ep,
+                              const ChannelMap& channel_map = ChannelMap{});
 
 }  // namespace frameforge

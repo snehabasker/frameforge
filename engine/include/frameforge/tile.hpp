@@ -19,7 +19,12 @@ namespace frameforge {
 // With `tile_size <= 0`, runs untiled (single call to runner.Run()) --
 // tests/tile_test.cpp checks tiled and untiled agree within tolerance for
 // a real tile_size.
-Tensor RunTiled(OrtModelRunner& runner, const Tensor& lr_rgb, const Tensor* lr_depth,
-                 const Tensor* lr_mv, const Tensor* prev_hr_output, int tile_size, int overlap);
+Tensor RunTiled(OrtModelRunner& runner,
+                const Tensor& lr_rgb,
+                const Tensor* lr_depth,
+                const Tensor* lr_mv,
+                const Tensor* prev_hr_output,
+                int tile_size,
+                int overlap);
 
 }  // namespace frameforge

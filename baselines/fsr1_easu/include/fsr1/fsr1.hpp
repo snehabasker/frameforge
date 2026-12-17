@@ -24,6 +24,7 @@
 //     behavior via its texture unit's clamp addressing mode).
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 

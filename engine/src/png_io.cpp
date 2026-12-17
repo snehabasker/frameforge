@@ -1,7 +1,9 @@
 #include "frameforge/png_io.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #define STB_IMAGE_IMPLEMENTATION

@@ -8,10 +8,12 @@
 // Reads any stb_image-supported format, writes PNG. `--sharpness` is
 // optional; when given, RCAS runs after EASU (0.0 = max sharpness).
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb/stb_image.h"

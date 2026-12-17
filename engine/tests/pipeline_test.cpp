@@ -18,6 +18,7 @@
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <cstddef>
 
 #include "frameforge/ort_session.hpp"
 #include "frameforge/pipeline.hpp"
@@ -31,20 +32,23 @@ namespace {
 std::string FindPython() {
 #ifdef FRAMEFORGE_PROJECT_ROOT
   fs::path venv_py = fs::path(FRAMEFORGE_PROJECT_ROOT) / ".venv" / "Scripts" / "python.exe";
-  if (fs::exists(venv_py)) return venv_py.string();
+  if (fs::exists(venv_py))
+    return venv_py.string();
   venv_py = fs::path(FRAMEFORGE_PROJECT_ROOT) / ".venv" / "bin" / "python";
-  if (fs::exists(venv_py)) return venv_py.string();
+  if (fs::exists(venv_py))
+    return venv_py.string();
 #endif
   return "";
 }
 
-bool ExportModel(const std::string& python, const std::string& seq_parent_dir,
-                  const std::string& out_dir) {
+bool ExportModel(const std::string& python,
+                 const std::string& seq_parent_dir,
+                 const std::string& out_dir) {
 #ifdef FRAMEFORGE_PROJECT_ROOT
   std::string root = FRAMEFORGE_PROJECT_ROOT;
   std::string inner = "\"" + python + "\" \"" + root +
-                       "/scripts/export_reference_sequence.py\" --seq-dir \"" + seq_parent_dir +
-                       "\" --out \"" + out_dir + "\" --config \"" + root + "/configs/data.yaml\"";
+                      "/scripts/export_reference_sequence.py\" --seq-dir \"" + seq_parent_dir +
+                      "\" --out \"" + out_dir + "\" --config \"" + root + "/configs/data.yaml\"";
 #ifdef _WIN32
   std::string cmd = "\"" + inner + "\"";
 #else
@@ -52,7 +56,9 @@ bool ExportModel(const std::string& python, const std::string& seq_parent_dir,
 #endif
   return std::system(cmd.c_str()) == 0;
 #else
-  (void)python; (void)seq_parent_dir; (void)out_dir;
+  (void)python;
+  (void)seq_parent_dir;
+  (void)out_dir;
   return false;
 #endif
 }
@@ -77,17 +83,20 @@ TEST(Pipeline, PipelinedMatchesSequentialExactly) {
   std::string seq_dir = seq_parent + "/synthetic_pan_00/lr";
 
   frameforge::ModelIoSpec spec;
-  frameforge::OrtModelRunner sequential_runner(model_path, spec, frameforge::ExecutionProvider::kCPU, 1);
+  frameforge::OrtModelRunner sequential_runner(
+      model_path, spec, frameforge::ExecutionProvider::kCPU, 1);
   auto sequential_outputs = frameforge::RunSequence(seq_dir, sequential_runner);
 
-  frameforge::OrtModelRunner pipelined_runner(model_path, spec, frameforge::ExecutionProvider::kCPU, 1);
+  frameforge::OrtModelRunner pipelined_runner(
+      model_path, spec, frameforge::ExecutionProvider::kCPU, 1);
   fs::path pipelined_out = out_dir / "pipelined_pngs";
   frameforge::RunSequencePipelined(seq_dir, pipelined_out.string(), pipelined_runner);
 
   for (size_t i = 0; i < sequential_outputs.size(); ++i) {
     char name_buf[64];
     std::snprintf(name_buf, sizeof(name_buf), "frame_%04zu.png", i);
-    frameforge::Tensor from_pipeline = frameforge::ReadPngAsFloat((pipelined_out / name_buf).string());
+    frameforge::Tensor from_pipeline =
+        frameforge::ReadPngAsFloat((pipelined_out / name_buf).string());
 
     // Compare through the same PNG quantization the sequential path would
     // see if also written to PNG, so this is an apples-to-apples check

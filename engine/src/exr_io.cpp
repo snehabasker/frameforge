@@ -3,6 +3,11 @@
 #define TINYEXR_IMPLEMENTATION
 #include "tinyexr/tinyexr.h"
 
+#include <cstddef>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
 namespace frameforge {
 
 namespace {
@@ -10,7 +15,7 @@ namespace {
 // RAII wrapper so a thrown exception mid-load can't leak tinyexr's
 // manually-managed header/image structs (CLAUDE.md 7.3: RAII throughout).
 class ExrHandles {
- public:
+public:
   ExrHandles() {
     InitEXRHeader(&header_);
     InitEXRImage(&image_);
@@ -38,7 +43,8 @@ ExrFrame ReadExrFrame(const std::string& path) {
   const char* err = nullptr;
   if (ParseEXRHeaderFromFile(&handles.header_, &version, path.c_str(), &err) != TINYEXR_SUCCESS) {
     std::string msg = err ? err : "unknown error";
-    if (err) FreeEXRErrorMessage(err);
+    if (err)
+      FreeEXRErrorMessage(err);
     throw std::runtime_error("failed to parse EXR header (" + path + "): " + msg);
   }
 
@@ -53,7 +59,8 @@ ExrFrame ReadExrFrame(const std::string& path) {
   if (LoadEXRImageFromFile(&handles.image_, &handles.header_, path.c_str(), &err) !=
       TINYEXR_SUCCESS) {
     std::string msg = err ? err : "unknown error";
-    if (err) FreeEXRErrorMessage(err);
+    if (err)
+      FreeEXRErrorMessage(err);
     throw std::runtime_error("failed to load EXR image (" + path + "): " + msg);
   }
 
