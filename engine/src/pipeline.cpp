@@ -43,6 +43,9 @@ public:
   explicit BlockingSpsc(size_t capacity) : ring_(capacity) {}
 
   void Push(T item) {
+    // TryPush(T&&) moves only on success, so retrying with the same object is
+    // safe; enforced by SpscRingBuffer.FailedPushDoesNotConsumeMovedItem (D11).
+    // NOLINTNEXTLINE(bugprone-use-after-move)
     while (!ring_.TryPush(std::move(item))) {
       std::this_thread::yield();
     }
