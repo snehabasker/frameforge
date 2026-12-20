@@ -41,9 +41,10 @@ Caveats, same spirit as the rest of this README: the quality columns are **smoke
 - **The distillation pipeline runs correctly end to end**, verified at every boundary: PyTorch vs ONNX Runtime parity (max abs error <1e-4, all 4 model variants), and the C++ engine's full pipeline vs a live PyTorch reference on the same sequence (byte-level match). These are the numbers that matter most right now, because the model-quality numbers above are not yet at real scale.
 - **The param budget holds with room to spare**: 119K/300K (40%) for the full temporal+depth variant, leaving headroom for a larger C/N if real-data results call for it.
 - **Where the model loses (expected, not yet measured at scale)**: `scripts/extract_failure_crops.py` finds worst-error crops automatically, but the synthetic fixture has no disocclusions, thin geometry, fast motion, or specular highlights to characterize -- the categories CLAUDE.md asks about need the real rendered dataset (see Limitations). What IS known: the current motion-vector convention (`frameforge.data.exr_io.blender_vector_to_backward_flow`) is an documented, synthetic-data-verified *assumption* about Blender's real Vector pass, not yet empirically confirmed against a real render -- if wrong, temporal quality on real data would be the first place it shows up.
-- **SpscRingBuffer beats BlockingQueue by 1.3x-8.6x** (depending on item count and metric) in real benchmarks on this machine -- the one profiling-driven optimization made for the engine, see `docs/RESULTS.md`.
+- **SpscRingBuffer beats BlockingQueue by 1.3x-8.6x** (depending on item count and metric) in real benchmarks on this machine, so the pipeline uses it, see `docs/RESULTS.md`.
+- **perf profile at 960x540 -> 1080p** (CI `profile` workflow, flamegraphs in `docs/profiling/`): ONNX Runtime 69% of CPU samples, PNG encoding 15%, and 14% in the kernel -- the pipeline's idle threads yield-spinning while waiting on inference. Replacing the spin with a yield-then-sleep backoff cut wall time 9.4% (7.76 s -> 7.03 s, median of 5 same-runner runs) and CPU time 13.8%; kernel share fell to 2.8%.
 - **INT8 quantization shrinks the model 2.3-2.7x and cuts CPU latency 3.9-4.0x on one thread (5.9-6.3x on 16)** with a 0.01-0.02 dB change in PSNR against ground truth on the fixture sequence (details and caveats in the INT8 section above). It is a smoke-test-scale quality result, and absolute latency (0.76-0.8 s/frame at 16 threads) is still far from real-time.
-- **CI is green on GitHub**: gcc and clang release builds (31+2 GoogleTest cases), ASan+UBSan over the whole suite, TSan over the concurrency tests, clang-format, clang-tidy and the Python suite. Getting it there found a **real bug**: `SpscRingBuffer::TryPush` took its argument by value, so a push that failed because the ring was full destroyed the caller's item and the pipeline's retry loop then pushed an empty one -- frames could silently go missing whenever the writer fell behind. The int-based stress tests could not see it; a move-only regression test lost 302 of 50,000 items before the fix and none after (D11). CPU flamegraphs still need Linux `perf`, unavailable on this dev machine.
+- **CI is green on GitHub**: gcc and clang release builds (36 GoogleTest cases), ASan+UBSan over the whole suite, TSan over the concurrency tests, clang-format, clang-tidy and the Python suite. Getting it there found a **real bug**: `SpscRingBuffer::TryPush` took its argument by value, so a push that failed because the ring was full destroyed the caller's item and the pipeline's retry loop then pushed an empty one -- frames could silently go missing whenever the writer fell behind. The int-based stress tests could not see it; a move-only regression test lost 302 of 50,000 items before the fix and none after (D11).
 
 ## Architecture
 
@@ -123,7 +124,6 @@ Other open items, all documented in `docs/DECISIONS.md`:
 
 - Blender's Vector-pass sign/axis/unit convention is an informed assumption (D4), verified against synthetic data, not yet against a real render.
 - clang-tidy reports ~125 non-blocking warnings in our own code, mostly style (`readability-uppercase-literal-suffix`, braces) plus benign int->float narrowing in image-index math; only `bugprone-use-after-move` is enforced as an error so far (D11).
-- CPU flamegraphs need Linux `perf`, unavailable here (`scripts/flamegraph.sh` is written and documented, not run).
 - Teacher-cache + on-the-fly cropping interact imperfectly (D6): the cache covers full-frame training; cropped training falls back to live teacher inference per-step, correctly but not as fast as intended.
 
 ## Licenses and attribution
@@ -141,6 +141,6 @@ Full spec: [`CLAUDE.md`](CLAUDE.md). Design decision log: [`docs/DECISIONS.md`](
 | M2 | Teacher + student | done |
 | M3 | Distillation + eval | done (verified on synthetic fixture; real matrix run pending real data) |
 | M4 | Export + engine core | done |
-| M5 | Concurrency + perf | done; ASan+UBSan and TSan verified in CI (flamegraph not run: needs Linux `perf`) |
+| M5 | Concurrency + perf | done; ASan+UBSan and TSan verified in CI flamegraphs from perf in CI, one profiling-driven optimization (-9.4% wall time) |
 | M6 | Polish | done |
 | Post-M6 | INT8 quantization + CPU benchmark | done (smoke-test-scale quality; `docs/QUANTIZATION.md`) |

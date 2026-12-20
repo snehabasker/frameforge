@@ -35,4 +35,28 @@ BM_SpscRingBuffer_SPSC/100000       8.13 ms         8.23 ms          112 items_p
 
 **Engine CLI, smoke-test scale**: `frameforge.exe` end to end (process start, ONNX session creation, EXR decode, tonemap, depth-normalize, inference, PNG write) on the 3-frame, 64x36->128x72 synthetic fixture sequence, three repeated runs: 140.8 ms, 130.4 ms, 129.7 ms total (~43-47 ms/frame, dominated by one-time ONNX session creation for such a tiny per-run frame count). **This is not a meaningful production latency number** -- the real target is 960x540->1920x1080 on the actual rendered dataset, which doesn't exist in this environment yet (docs/DECISIONS.md D0). Median/p95 ms/frame at 1 vs N threads and CPU vs CUDA EP, per CLAUDE.md 7.5, is a pending action item once real data and a GPU-enabled ONNX Runtime build are available.
 
-**Not done**: CPU flamegraphs (`scripts/flamegraph.sh` is written and documented but needs Linux `perf`, unavailable on this Windows dev machine -- see docs/ARCHITECTURE.md's "What's not built yet"); ASan/TSan verification (configured, but this MinGW toolchain lacks the sanitizer runtime libraries locally -- docs/DECISIONS.md D8; CI's Ubuntu jobs are the authoritative check, not yet confirmed green since no GitHub remote has been used from this environment).
+### Where the time goes (perf, 960x540 -> 1920x1080)
+
+CI's `profile` workflow (`.github/workflows/profile.yml`) runs the real engine on a GitHub-hosted Ubuntu runner (4 vCPU): the 119,372-param temporal student (fixed-seed weights; compute does not depend on them) over 8 synthetic 960x540 frames (`scripts/make_profile_inputs.py`), `--threads 4`, built RelWithDebInfo with frame pointers, sampled with `perf record --call-graph dwarf`. Flamegraphs and flat per-library tables are in `docs/profiling/`.
+
+| Share of CPU samples | before | after |
+|---|---|---|
+| ONNX Runtime (`libonnxruntime.so`, inference) | 69.2% | 79.6% |
+| frameforge itself (almost all PNG encoding: `stbi_zlib_compress` on the writer thread) | 15.1% | 16.4% |
+| Linux kernel (scheduler / syscalls) | 13.9% | 2.8% |
+| libc | 1.7% | 0.9% |
+
+**Finding**: the 13.9% in the kernel was the pipeline's own waiting. `BlockingSpsc` yield-spun while its ring was empty or full, and the writer waits ~1 s for each frame's inference (the reader too, once the ring is full), so two threads made `sched_yield` calls non-stop on the same 4 cores ONNX Runtime's intra-op threads needed. The old code comment said the spin "costs nothing"; the profile said otherwise.
+
+**Optimization made because of it**: `Backoff` (`queue.hpp`): yield 64 times, then sleep 50 us doubling to 1 ms (<= 1 ms extra latency against items that take tens of ms to ~1 s). Same runner, `main` vs this change, 5 alternating runs each (`docs/profiling/timing_main_vs_backoff.csv`):
+
+| | median wall | median CPU (user+sys) | sys only |
+|---|---|---|---|
+| yield-spin (`main`) | 7.76 s | 28.91 s | 2.75-3.67 s |
+| Backoff | **7.03 s (-9.4%)** | **24.92 s (-13.8%)** | 0.46-0.52 s |
+
+Every one of the 5 pairs was faster. Kernel share of samples fell from 13.9% to 2.8%.
+
+**Next candidates, not done**: PNG encoding is now the largest cost outside inference (~16% of CPU), but it runs on the writer thread in parallel with the next frame's inference, so it mostly adds CPU, not wall time (only the last frame's write is exposed). ONNX Runtime's frames are unsymbolized (the prebuilt release library is stripped), so the inference 80% can't be split by operator from this profile; ONNX Runtime's own profiler (`SessionOptions::EnableProfiling`) is the tool for that.
+
+**Sanitizers**: ASan+UBSan and TSan run in CI and pass (D8, D11).

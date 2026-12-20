@@ -44,8 +44,8 @@ public:
   void Push(T item) {
     // TryPush(T&&) moves only on success, so retrying with the same object is
     // safe; enforced by SpscRingBuffer.FailedPushDoesNotConsumeMovedItem (D11).
-    // NOLINTNEXTLINE(bugprone-use-after-move)
     Backoff backoff;
+    // NOLINTNEXTLINE(bugprone-use-after-move)
     while (!ring_.TryPush(std::move(item))) {
       backoff.Pause();
     }

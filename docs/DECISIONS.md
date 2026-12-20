@@ -103,3 +103,11 @@ Format: context -> decision -> consequence, 3-6 lines each. Newest at bottom.
 **Decision:** `TryPush(const T&)` / `TryPush(T&&)`, moving only after a free slot is confirmed. Regression tests `FailedPushDoesNotConsumeMovedItem` and `RetryPushOfMoveOnlyItemsLosesNothingUnderContention` (the latter runs under TSan via the `Ring` filter). clang-format applied to the committed style, standard headers included where used, CI runners pinned to `ubuntu-24.04`, and `bugprone-use-after-move` promoted to a clang-tidy error.
 
 **Consequence:** All six CI jobs pass; the sanitizer jobs (D8) now verify something. The queue benchmark is unaffected (it pushes `int` lvalues through the `const T&` overload, the same work as before). ~125 non-blocking clang-tidy style warnings remain, listed in the README.
+
+## D12. Profile with perf in CI; pipeline queues back off instead of yield-spinning
+
+**Context:** CLAUDE.md 7.5 asks for flamegraphs and one optimization made because of profiling. `perf` is not available on the Windows dev machine, so the profile had never been taken. A GitHub-hosted Ubuntu runner can run `perf` (with `perf_event_paranoid=-1`). The first profile at the target size (960x540 -> 1080p, 4 threads) put 13.9% of CPU samples in the kernel, under `sched_yield`: `BlockingSpsc` yield-spun while its ring was empty or full, and the writer waits ~1 s per frame for inference.
+
+**Decision:** A `profile` workflow builds the engine with frame pointers, records `perf` with DWARF unwinding (so the stripped ONNX Runtime library does not cut the stacks short), uploads flamegraphs and flat tables, and times `main` against the branch on the same runner. `BlockingSpsc` waits with `Backoff` (64 yields, then sleeps from 50 us doubling to 1 ms) rather than adding a condition variable: the lock-free ring stays as benchmarked, and 1 ms of worst-case extra latency is small next to work items of tens of ms to ~1 s.
+
+**Consequence:** Median wall time -9.4% (7.76 -> 7.03 s) and CPU time -13.8% over 5 alternating same-runner runs; kernel share 13.9% -> 2.8%. Tests pin the backoff policy and that a sleeping consumer still receives a late item promptly. The timing is on a shared CI VM; the comparison is paired on one machine, not an absolute latency claim.

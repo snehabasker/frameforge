@@ -1,0 +1,231 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 5K of event 'cpu/cycles/P'
+# Event count (approx.): 93228319926
+#
+# Overhead  Shared Object           
+# ........  ........................
+#
+    79.55%  libonnxruntime.so.1.20.1
+            |          
+            |--12.10%--0x7fbdb702fea3
+            |          0x7fbdb700be83
+            |          0x7fbdb7035021
+            |          0x7fbdb5e9cb63
+            |          0x7fbdb5f29e8b
+            |          
+            |--3.96%--0x7fbdb702fd64
+            |          0x7fbdb700be83
+            |          0x7fbdb7035021
+            |          0x7fbdb5e9cb63
+            |          0x7fbdb5f29e8b
+            |          
+            |--2.18%--0x7fbdb6a8286f
+            |          0x7fbdb6a59f68
+            |          0x7fbdb700b9cd
+            |          |          
+            |          |--1.07%--0x7fbdb702ca1e
+            |          |          0x7fbdb702ffac
+            |          |          0x7fbdb700be83
+            |          |          0x7fbdb7035021
+            |          |          0x7fbdb5e9cb63
+            |          |          0x7fbdb5f29e8b
+            |          |          
+            |           --0.61%--0x7fbdb702f6ae
+            |                     0x7fbdb702ffac
+            |                     0x7fbdb700be83
+            |                     0x7fbdb7035021
+            |                     0x7fbdb5e9cb63
+            |                     0x7fbdb5f29e8b
+            |          
+            |--2.01%--0x7fbdb7031f62
+            |          0x7fbdb7033fd6
+            |          0x7fbdb700b33a
+            |          0x7fbdb700ce2e
+            |          |          
+            |           --1.79%--0x7fbdb700d067
+            |                     |          
+            |                      --1.63%--0x7fbdb700e377
+            |                                |          
+            |                                 --1.24%--0x7fbdb6da9720
+            |                                           0x7fbdb6f2a22b
+            |                                           0x7fbdb6f2aefa
+            |                                           0x7fbdb6f29d80
+            |                                           0x7fbdb7248b94
+            |                                           0x7fbdb726db1f
+            |                                           0x7fbdb691b1c8
+            |                                           0x7fbdb691bffc
+            |                                           0x7fbdb6871938
+            |                                           Ort::detail::SessionImpl<OrtSession>::Run(Ort::RunOptions const&, char const* const*, Ort::Value const*, unsigned long, char const* const*, Ort::Value*, unsigned long) (inlined)
+            |                                           Ort::detail::SessionImpl<OrtSession>::Run(Ort::RunOptions const&, char const* const*, Ort::Value const*, unsigned long, char const* const*, unsigned long) (inlined)
+            |                                           frameforge::OrtModelRunner::Run(frameforge::Tensor const&, frameforge::Tensor const*, frameforge::Tensor const*, frameforge::Tensor const*)
+            |                                           frameforge::RunSequencePipelined(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::OrtModelRunner&, frameforge::ChannelMap const&)::{lambda()#2}::operator()() const
+            |                                           0x7fbdb62ecdb3
+            |                                           0x7fbdb5e9cb63
+            |                                           0x7fbdb5f29e8b
+            |          
+            |--1.48%--0x7fbdb6a82874
+            |          0x7fbdb6a59f68
+            |          0x7fbdb700b9cd
+            |          |          
+            |           --0.60%--0x7fbdb702ca1e
+            |                     0x7fbdb702ffac
+            |                     0x7fbdb700be83
+            |                     0x7fbdb7035021
+            |                     0x7fbdb5e9cb63
+            |                     0x7fbdb5f29e8b
+            |          
+            |--1.42%--0x7fbdb7031f42
+            |          0x7fbdb7033fd6
+            |          0x7fbdb700b33a
+            |          0x7fbdb700ce2e
+            |          |          
+            |           --1.22%--0x7fbdb700d067
+            |                     |          
+            |                      --1.06%--0x7fbdb700e377
+            |                                |          
+            |                                 --1.02%--0x7fbdb6da9720
+            |                                           0x7fbdb6f2a22b
+            |                                           0x7fbdb6f2aefa
+            |                                           0x7fbdb6f29d80
+            |                                           0x7fbdb7248b94
+            |                                           0x7fbdb726db1f
+            |                                           0x7fbdb691b1c8
+            |                                           0x7fbdb691bffc
+            |                                           0x7fbdb6871938
+            |                                           Ort::detail::SessionImpl<OrtSession>::Run(Ort::RunOptions const&, char const* const*, Ort::Value const*, unsigned long, char const* const*, Ort::Value*, unsigned long) (inlined)
+            |                                           Ort::detail::SessionImpl<OrtSession>::Run(Ort::RunOptions const&, char const* const*, Ort::Value const*, unsigned long, char const* const*, unsigned long) (inlined)
+            |                                           frameforge::OrtModelRunner::Run(frameforge::Tensor const&, frameforge::Tensor const*, frameforge::Tensor const*, frameforge::Tensor const*)
+            |                                           frameforge::RunSequencePipelined(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::OrtModelRunner&, frameforge::ChannelMap const&)::{lambda()#2}::operator()() const
+            |                                           0x7fbdb62ecdb3
+            |                                           0x7fbdb5e9cb63
+            |                                           0x7fbdb5f29e8b
+            |          
+            |--1.28%--0x7fbdb702fd88
+            |          0x7fbdb700be83
+            |          0x7fbdb7035021
+            |          0x7fbdb5e9cb63
+            |          0x7fbdb5f29e8b
+            |          
+            |--0.68%--0x7fbdb702fdc0
+            |          0x7fbdb700be83
+            |          0x7fbdb7035021
+            |          0x7fbdb5e9cb63
+            |          0x7fbdb5f29e8b
+            |          
+            |--0.61%--0x7fbdb6da21f0
+            |          0x7fbdb7006b4b
+            |          0x7fbdb700b9cd
+            |          
+            |--0.57%--0x7fbdb72d4580
+            |          
+            |--0.54%--0x7fbdb72d4574
+            |          
+            |--0.53%--0x7fbdb7279ff3
+            |          
+            |--0.52%--0x7fbdb6da21fc
+            |          0x7fbdb7006b4b
+            |          0x7fbdb700b9cd
+            |          
+            |--0.51%--0x7fbdb6fb1023
+            |          
+             --0.50%--0x7fbdb72d4b36
+
+    16.44%  frameforge              
+            |          
+            |--9.50%--stbi_zlib_compress
+            |          stbi_write_png_to_mem
+            |          stbi_write_png
+            |          frameforge::WritePng(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::Tensor const&)
+            |          frameforge::RunSequencePipelined(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::OrtModelRunner&, frameforge::ChannelMap const&)::{lambda()#3}::operator()() const
+            |          0x7fbdb62ecdb3
+            |          0x7fbdb5e9cb63
+            |          0x7fbdb5f29e8b
+            |          
+            |--1.04%--tinfl_decompress
+            |          mz_inflate
+            |          mz_uncompress2
+            |          mz_uncompress
+            |          tinyexr::DecompressZip(unsigned char*, unsigned long*, unsigned char const*, unsigned long)
+            |          tinyexr::DecodePixelData(unsigned char**, int const*, unsigned char const*, unsigned long, int, int, int, int, int, int, int, int, unsigned long, unsigned long, TEXRAttribute const*, unsigned long, TEXRChannelInfo const*, std::vector<unsigned long, std::allocator<unsigned long> > const&) [clone .constprop.0]
+            |          tinyexr::DecodeChunk(TEXRImage*, TEXRHeader const*, tinyexr::OffsetData const&, unsigned char const*, unsigned long, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >*) [clone .constprop.0]
+            |          tinyexr::DecodeEXRImage(TEXRImage*, TEXRHeader const*, unsigned char const*, unsigned char const*, unsigned long, char const**)
+            |          LoadEXRImageFromFile
+            |          frameforge::ReadExrFrame(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&)
+            |          frameforge::LoadFramePasses(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::ChannelMap const&)
+            |          frameforge::RunSequencePipelined(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::OrtModelRunner&, frameforge::ChannelMap const&)::{lambda()#1}::operator()() const
+            |          0x7fbdb62ecdb3
+            |          0x7fbdb5e9cb63
+            |          0x7fbdb5f29e8b
+            |          
+            |--0.99%--stbiw__zlib_countm (inlined)
+            |          stbi_zlib_compress
+            |          stbi_write_png_to_mem
+            |          stbi_write_png
+            |          frameforge::WritePng(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::Tensor const&)
+            |          frameforge::RunSequencePipelined(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::OrtModelRunner&, frameforge::ChannelMap const&)::{lambda()#3}::operator()() const
+            |          0x7fbdb62ecdb3
+            |          0x7fbdb5e9cb63
+            |          0x7fbdb5f29e8b
+            |          
+            |--0.89%--stbiw__zlib_bitrev (inlined)
+            |          stbi_zlib_compress
+            |          stbi_write_png_to_mem
+            |          stbi_write_png
+            |          frameforge::WritePng(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::Tensor const&)
+            |          frameforge::RunSequencePipelined(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::OrtModelRunner&, frameforge::ChannelMap const&)::{lambda()#3}::operator()() const
+            |          0x7fbdb62ecdb3
+            |          0x7fbdb5e9cb63
+            |          0x7fbdb5f29e8b
+            |          
+            |--0.66%--stbiw__zhash(unsigned char*)
+            |          stbi_zlib_compress
+            |          stbi_write_png_to_mem
+            |          stbi_write_png
+            |          frameforge::WritePng(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::Tensor const&)
+            |          frameforge::RunSequencePipelined(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::OrtModelRunner&, frameforge::ChannelMap const&)::{lambda()#3}::operator()() const
+            |          0x7fbdb62ecdb3
+            |          0x7fbdb5e9cb63
+            |          0x7fbdb5f29e8b
+            |          
+            |--0.64%--stbiw__zlib_flushf(unsigned char*, unsigned int*, int*)
+            |          stbi_zlib_compress
+            |          stbi_write_png_to_mem
+            |          stbi_write_png
+            |          frameforge::WritePng(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::Tensor const&)
+            |          frameforge::RunSequencePipelined(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::OrtModelRunner&, frameforge::ChannelMap const&)::{lambda()#3}::operator()() const
+            |          0x7fbdb62ecdb3
+            |          0x7fbdb5e9cb63
+            |          0x7fbdb5f29e8b
+            |          
+            |--0.64%--stbiw__encode_png_line(unsigned char*, int, int, int, int, int, int, signed char*)
+            |          stbi_write_png_to_mem
+            |          stbi_write_png
+            |          frameforge::WritePng(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::Tensor const&)
+            |          frameforge::RunSequencePipelined(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::OrtModelRunner&, frameforge::ChannelMap const&)::{lambda()#3}::operator()() const
+            |          0x7fbdb62ecdb3
+            |          0x7fbdb5e9cb63
+            |          0x7fbdb5f29e8b
+            |          
+             --0.53%--stbi_write_png_to_mem
+                       stbi_write_png
+                       frameforge::WritePng(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::Tensor const&)
+                       frameforge::RunSequencePipelined(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, frameforge::OrtModelRunner&, frameforge::ChannelMap const&)::{lambda()#3}::operator()() const
+                       0x7fbdb62ecdb3
+                       0x7fbdb5e9cb63
+                       0x7fbdb5f29e8b
+
+     2.84%  [kernel.kallsyms]       
+            |          
+             --0.54%--asm_exc_page_fault
+
+     0.90%  libc.so.6               
+     0.26%  libm.so.6               
+
+
+#
+# (Cannot load tips.txt file, please install perf!)
+#
