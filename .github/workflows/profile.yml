@@ -1,0 +1,78 @@
+name: profile
+
+# CPU profile of the real engine at the target size (CLAUDE.md 7.5): perf +
+# FlameGraph on a Linux runner, since the Windows dev machine has no perf.
+# Uploads the flamegraph SVG and flat perf reports as an artifact.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "engine/**"
+      - "scripts/flamegraph.sh"
+      - "scripts/make_profile_inputs.py"
+      - ".github/workflows/profile.yml"
+
+env:
+  FRAMES: "8"
+  THREADS: "4"
+
+jobs:
+  profile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain and perf
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-12 g++-12 ninja-build linux-tools-common \
+            "linux-tools-$(uname -r)" || sudo apt-get install -y linux-tools-azure
+          sudo sysctl -w kernel.perf_event_paranoid=-1
+          sudo sysctl -w kernel.kptr_restrict=0
+          perf --version
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Python deps (CPU torch, only what the input builder needs)
+        run: |
+          python -m pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install numpy==1.26.4 PyYAML==6.0.3 OpenEXR==3.4.15 onnx==1.17.0
+
+      - name: Build engine (RelWithDebInfo, frame pointers)
+        env:
+          CC: gcc-12
+          CXX: g++-12
+        run: |
+          cmake -S engine -B engine/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_CXX_FLAGS="-fno-omit-frame-pointer"
+          cmake --build engine/build -j --target frameforge
+
+      - name: Inputs (119k-param student + 960x540 frames)
+        run: python scripts/make_profile_inputs.py --out /tmp/profile --frames "$FRAMES"
+
+      - name: Timed run (no profiler)
+        run: |
+          ./engine/build/frameforge --model /tmp/profile/model.onnx --input /tmp/profile/seq \
+            --output /tmp/profile/out_timed --threads "$THREADS" --bench | tee docs/profile_timing.txt
+
+      - name: perf + flamegraph
+        env:
+          FRAMEFORGE_PERF_FREQ: "199"
+          FRAMEFORGE_PERF_CALLGRAPH: "--call-graph dwarf,16384"
+        run: |
+          ./scripts/flamegraph.sh engine/build/frameforge -- --model /tmp/profile/model.onnx \
+            --input /tmp/profile/seq --output /tmp/profile/out --threads "$THREADS"
+          head -40 docs/perf_by_dso_*.txt
+          head -80 docs/perf_by_symbol_*.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: profile
+          path: |
+            docs/flamegraph_*.svg
+            docs/perf_by_*.txt
+            docs/profile_timing.txt
