@@ -54,10 +54,40 @@ jobs:
       - name: Inputs (119k-param student + 960x540 frames)
         run: python scripts/make_profile_inputs.py --out /tmp/profile --frames "$FRAMES"
 
-      - name: Timed run (no profiler)
+      - name: Build baseline engine (origin/main) for a same-machine comparison
+        env:
+          CC: gcc-12
+          CXX: g++-12
         run: |
-          ./engine/build/frameforge --model /tmp/profile/model.onnx --input /tmp/profile/seq \
-            --output /tmp/profile/out_timed --threads "$THREADS" --bench | tee docs/profile_timing.txt
+          git fetch --depth 1 origin main
+          git worktree add /tmp/base FETCH_HEAD
+          cmake -S /tmp/base/engine -B /tmp/base/engine/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_FLAGS="-fno-omit-frame-pointer"
+          cmake --build /tmp/base/engine/build -j --target frameforge
+
+      - name: Timed runs, baseline vs this commit (alternating, no profiler)
+        run: |
+          echo "label,run,wall_s,cpu_user_s,cpu_sys_s" > docs/profile_timing.csv
+          for run in 1 2 3 4 5; do
+            for label in main this; do
+              bin=./engine/build/frameforge
+              [ "$label" = main ] && bin=/tmp/base/engine/build/frameforge
+              rm -rf /tmp/profile/out_timed
+              /usr/bin/time -f "$label,$run,%e,%U,%S" -a -o docs/profile_timing.csv \
+                "$bin" --model /tmp/profile/model.onnx --input /tmp/profile/seq \
+                --output /tmp/profile/out_timed --threads "$THREADS" > /dev/null
+            done
+          done
+          cat docs/profile_timing.csv
+          python - <<'EOF'
+          import csv, statistics as st
+          rows = list(csv.DictReader(open("docs/profile_timing.csv")))
+          for label in ("main", "this"):
+              r = [x for x in rows if x["label"] == label]
+              wall = st.median(float(x["wall_s"]) for x in r)
+              cpu = st.median(float(x["cpu_user_s"]) + float(x["cpu_sys_s"]) for x in r)
+              print(f"{label}: median wall {wall:.2f} s, median CPU {cpu:.2f} s")
+          EOF
 
       - name: perf + flamegraph
         env:
@@ -75,4 +105,4 @@ jobs:
           path: |
             docs/flamegraph_*.svg
             docs/perf_by_*.txt
-            docs/profile_timing.txt
+            docs/profile_timing.csv

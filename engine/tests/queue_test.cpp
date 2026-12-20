@@ -202,3 +202,52 @@ TEST(SpscRingBuffer, ProducerConsumerStressPreservesOrderAndCount) {
     ASSERT_EQ(received[i], i) << "order violated at index " << i;
   }
 }
+
+// Backoff: the pipeline's wait strategy. The old pure yield-spin is exactly
+// "never sleeps"; these pin that it yields first, then sleeps with a capped,
+// doubling interval, and starts over after Reset().
+TEST(Backoff, YieldsFirstThenSleepsWithCappedDoubling) {
+  using std::chrono::microseconds;
+  frameforge::Backoff b;
+  for (int i = 0; i < frameforge::Backoff::kSpinYields; ++i) {
+    ASSERT_EQ(b.Next(), microseconds{0}) << "call " << i;
+  }
+  EXPECT_EQ(b.Next(), frameforge::Backoff::kMinSleep);
+  EXPECT_EQ(b.Next(), frameforge::Backoff::kMinSleep * 2);
+  microseconds last{0};
+  for (int i = 0; i < 20; ++i) last = b.Next();
+  EXPECT_EQ(last, frameforge::Backoff::kMaxSleep);
+}
+
+TEST(Backoff, ResetStartsOverWithYields) {
+  frameforge::Backoff b;
+  for (int i = 0; i < frameforge::Backoff::kSpinYields + 5; ++i) b.Next();
+  ASSERT_GT(b.Next().count(), 0);
+  b.Reset();
+  EXPECT_EQ(b.Next().count(), 0);
+}
+
+// An idle consumer waiting with Backoff must still see an item pushed after
+// it has gone to sleep, and promptly (well under a pipeline work item).
+TEST(Backoff, SleepingConsumerStillReceivesLateItem) {
+  frameforge::SpscRingBuffer<int> ring(2);
+  std::atomic<bool> got{false};
+  std::thread consumer([&] {
+    frameforge::Backoff b;
+    while (true) {
+      if (auto v = ring.TryPop()) {
+        EXPECT_EQ(*v, 42);
+        got = true;
+        return;
+      }
+      b.Pause();
+    }
+  });
+  std::this_thread::sleep_for(std::chrono::milliseconds(30));  // consumer is now sleeping
+  auto t0 = std::chrono::steady_clock::now();
+  ASSERT_TRUE(ring.TryPush(42));
+  consumer.join();
+  auto waited = std::chrono::steady_clock::now() - t0;
+  EXPECT_TRUE(got.load());
+  EXPECT_LT(waited, std::chrono::milliseconds(50));
+}

@@ -7,12 +7,15 @@
 // as default, with the numbers in RESULTS.md").
 #pragma once
 
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <mutex>
 #include <optional>
 #include <queue>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -149,6 +152,49 @@ private:
   std::vector<T> buffer_;
   alignas(64) std::atomic<size_t> head_{0};  // producer-owned
   alignas(64) std::atomic<size_t> tail_{0};  // consumer-owned, separate cache line
+};
+
+// Wait strategy for polling a lock-free queue that is full or empty: yield
+// for the first kSpinYields calls (the other side is usually about to act),
+// then sleep, doubling from kMinSleep up to kMaxSleep. A pure yield-spin
+// kept the pipeline's idle reader/writer threads hot for the whole ~1 s
+// inference of each frame, taking cores from ONNX Runtime's intra-op threads
+// (perf profile, docs/RESULTS.md "Where the time goes"). Pipeline work items
+// take tens of ms to ~1 s, so <= kMaxSleep of extra latency is negligible.
+class Backoff {
+public:
+  static constexpr int kSpinYields = 64;
+  static constexpr std::chrono::microseconds kMinSleep{50};
+  static constexpr std::chrono::microseconds kMaxSleep{1000};
+
+  // Returns the sleep it chose (zero = it yielded), so tests can check the policy.
+  std::chrono::microseconds Next() {
+    if (spins_ < kSpinYields) {
+      ++spins_;
+      return std::chrono::microseconds{0};
+    }
+    auto d = sleep_;
+    sleep_ = std::min(sleep_ * 2, kMaxSleep);
+    return d;
+  }
+
+  void Pause() {
+    auto d = Next();
+    if (d.count() == 0) {
+      std::this_thread::yield();
+    } else {
+      std::this_thread::sleep_for(d);
+    }
+  }
+
+  void Reset() {
+    spins_ = 0;
+    sleep_ = kMinSleep;
+  }
+
+private:
+  int spins_ = 0;
+  std::chrono::microseconds sleep_ = kMinSleep;
 };
 
 }  // namespace frameforge

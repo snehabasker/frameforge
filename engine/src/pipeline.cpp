@@ -32,11 +32,10 @@ std::vector<fs::path> ListFrames(const fs::path& dir) {
 }
 
 // Minimal blocking wrapper around the lock-free SpscRingBuffer (the
-// benchmark winner, engine/bench/queue_bench.cpp) for pipeline use: a
-// short yield-spin while full/empty. Real per-item work here (EXR decode,
-// ONNX inference, PNG encode) is milliseconds, so a brief spin before
-// yielding costs nothing relative to that -- unlike queue_bench.cpp's
-// microbenchmark, where avoiding syscalls is the whole point.
+// benchmark winner, engine/bench/queue_bench.cpp) for pipeline use: while
+// full/empty it waits with Backoff (a few yields, then short sleeps). It
+// used to yield-spin forever, which the perf profile showed burning the
+// cores ONNX Runtime needed: the writer waits ~1 s per frame for inference.
 template <typename T>
 class BlockingSpsc {
 public:
@@ -46,8 +45,9 @@ public:
     // TryPush(T&&) moves only on success, so retrying with the same object is
     // safe; enforced by SpscRingBuffer.FailedPushDoesNotConsumeMovedItem (D11).
     // NOLINTNEXTLINE(bugprone-use-after-move)
+    Backoff backoff;
     while (!ring_.TryPush(std::move(item))) {
-      std::this_thread::yield();
+      backoff.Pause();
     }
   }
   void Close() {
@@ -57,6 +57,7 @@ public:
   // Returns std::nullopt only once Close() has been called AND the ring is
   // drained.
   std::optional<T> Pop() {
+    Backoff backoff;
     while (true) {
       if (auto v = ring_.TryPop())
         return v;
@@ -66,7 +67,7 @@ public:
           return v;
         return std::nullopt;
       }
-      std::this_thread::yield();
+      backoff.Pause();
     }
   }
 
