@@ -48,4 +48,4 @@ Two implementations exist (`engine/include/frameforge/queue.hpp`):
 
 - CUDA execution provider support exists in `OrtModelRunner`'s constructor (`--ep cuda`) but is unexercised -- no CUDA-capable ONNX Runtime build or GPU driver setup was available while building this.
 - ASan/UBSan/TSan are configured (`-DFRAMEFORGE_ENABLE_ASAN=ON` / `-DFRAMEFORGE_ENABLE_TSAN=ON`) but could not be verified locally -- this dev machine's MinGW-w64 toolchain ships the sanitizer headers but not their runtime libraries (docs/DECISIONS.md D8). CI's Ubuntu `cpp-asan-ubsan`/`cpp-tsan` jobs are the authoritative check, not yet confirmed green (no GitHub remote has been pushed to from this environment).
-- Flamegraph generation (`scripts/flamegraph.sh`) needs Linux `perf`, unavailable on this Windows dev machine; the script is written and documented but not run here.
+- Flamegraphs: `perf` is unavailable on the Windows dev machine, so `scripts/flamegraph.sh` runs in CI's `profile` workflow instead (results: docs/RESULTS.md, "Where the time goes").

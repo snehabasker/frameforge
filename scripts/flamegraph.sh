@@ -6,9 +6,13 @@
 # -- cloned by this script into a local ignored dir, not vendored, since
 # the scripts themselves are never linked into any shipped binary).
 #
-# NOT runnable on this project's Windows dev machine (no perf) -- authored
-# and documented for the Linux CI/dev environment where it's meant to run.
-# See docs/DECISIONS.md and docs/ARCHITECTURE.md's "What's not built yet".
+# Not runnable on the Windows dev machine (no perf); CI runs it in the
+# `profile` workflow (.github/workflows/profile.yml) and uploads the SVG.
+#
+# Env overrides: FRAMEFORGE_PERF_FREQ (default 999 Hz) and
+# FRAMEFORGE_PERF_CALLGRAPH (default "-g", frame pointers; use
+# "--call-graph dwarf" to unwind through libraries built without them,
+# such as the prebuilt ONNX Runtime).
 #
 # Usage:
 #   ./scripts/flamegraph.sh <path-to-frameforge-binary> [-- <binary args>]
@@ -42,8 +46,15 @@ if [[ ! -d "${FLAMEGRAPH_DIR}" ]]; then
   git clone --depth 1 https://github.com/brendangregg/FlameGraph.git "${FLAMEGRAPH_DIR}"
 fi
 
-echo "recording: perf record -F 999 -g -o ${PERF_DATA} -- ${BINARY} $*"
-perf record -F 999 -g -o "${PERF_DATA}" -- "${BINARY}" "$@"
+FREQ="${FRAMEFORGE_PERF_FREQ:-999}"
+read -r -a CALLGRAPH <<< "${FRAMEFORGE_PERF_CALLGRAPH:--g}"
+echo "recording: perf record -F ${FREQ} ${CALLGRAPH[*]} -o ${PERF_DATA} -- ${BINARY} $*"
+perf record -F "${FREQ}" "${CALLGRAPH[@]}" -o "${PERF_DATA}" -- "${BINARY}" "$@"
+
+# Flat self-time tables next to the SVG, for the "where the time goes" write-up.
+perf report -i "${PERF_DATA}" --stdio --no-children --sort dso > "${OUT_DIR}/perf_by_dso_${STAMP}.txt" 2>/dev/null || true
+perf report -i "${PERF_DATA}" --stdio --no-children --sort dso,symbol --percent-limit 0.5 \
+  > "${OUT_DIR}/perf_by_symbol_${STAMP}.txt" 2>/dev/null || true
 
 echo "generating flamegraph -> ${OUT_SVG}"
 perf script -i "${PERF_DATA}" \
